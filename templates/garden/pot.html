@@ -1,0 +1,26 @@
+{% extends 'garden/base.html' %}
+{% block garden_content %}
+<div class="garden-heading"><div><h2>{{ pot.display_name }}</h2><p>{{ pot.get_method_display }}{% if pot.location %} · {{ pot.location }}{% endif %}</p></div><a class="garden-button" href="{% url 'garden_edit' pot.pk %}">编辑植物</a></div>
+<div class="garden-detail">
+  {% if guide %}{% include 'garden/plant_art.html' with entry=guide species=pot.species %}{% else %}{% include 'garden/plant_art.html' %}{% endif %}
+  <section class="garden-panel"><h3>养护提醒</h3>
+    {% for reminder in reminders %}
+      <form class="garden-reminder-settings" method="post" action="{% url 'garden_reminder' pot.pk reminder.kind %}">
+        {% csrf_token %}
+        <h4>{{ reminder.title }}{% if reminder.item %} · {{ reminder.item.due|date:"n月j日" }}{% endif %}</h4>
+        <p>{{ reminder.tip }}{% if reminder.suggested %} 可先试试每 {{ reminder.suggested }} 天检查一次。{% endif %}</p>
+        <div class="garden-settings-row">
+          <label>间隔（天，0 为关闭）<input name="days" type="number" min="0" max="365" required value="{{ reminder.form.days.value }}"></label>
+          <label>下次检查<input name="due" type="date" value="{{ reminder.form.due.value|date:'Y-m-d' }}"></label>
+          <button class="garden-button" type="submit">保存提醒</button>
+        </div>
+      </form>
+    {% endfor %}
+  </section>
+</div>
+{% if pot.notes or guide %}<section class="garden-panel">{% if pot.notes %}<h3>养护备注</h3><p>{{ pot.notes|linebreaksbr }}</p>{% endif %}{% if guide %}<a href="{% url 'garden_guide' pot.species %}">查看{{ guide.name }}百科 →</a>{% endif %}</section>{% endif %}
+<section class="garden-panel"><h3>最近养护记录</h3>
+  {% for log in logs %}<p class="garden-log"><time>{{ log.recorded_at|date:"n月j日 H:i" }}</time><span>{{ log.get_kind_display }} · {{ log.get_action_display }}</span></p>{% empty %}<p class="garden-muted">还没有记录。处理今日提醒后会出现在这里。</p>{% endfor %}
+</section>
+{% endblock %}
+

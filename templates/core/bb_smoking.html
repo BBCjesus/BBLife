@@ -1,0 +1,20 @@
+<!doctype html>
+{% load static %}
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BB戒烟室</title><meta name="csrf-token" content="{{ csrf_token }}"><link rel="stylesheet" href="{% static 'core/tools/bb-smoking/style.css' %}?v=2"></head>
+<body data-storage-key="bb-smoking.v1.user.{{ request.user.pk }}" data-sync-url="{% url 'bb_smoking_state' %}"><div class="shell"><header><a class="brand" href="{% url 'life_center' %}" title="返回生活中心"><span class="brand-mark" role="img" aria-label="红色 BB 花"></span>BB戒烟室</a><button class="quiet" id="settings">☷ 今日计划</button></header><main><div class="intro"><div><h1 id="mainHeadline">少叭一口</h1></div><span class="date" id="date"></span></div>
+<section class="card budget"><div class="cardtop"><span>今天的额度</span><span class="pill" id="status"></span></div><div class="count"><strong id="count">0</strong><span>/ <b id="limit">10</b> 根</span><span class="remaining" id="remaining"></span></div><div class="earn-box"><span>今日已赚 <small id="earnNote"></small></span><strong id="todayEarn">¥0.00</strong><small id="earnDetail">设置香烟价格后开启</small></div><div class="cigarette-stage"><div class="cig-character" id="character" role="img" aria-label="香烟额度进度"><div class="cigarette" id="cigarette"></div></div><div class="cig-shadow" aria-hidden="true"></div></div><div class="legend"><span>每一段 = 一根</span><span>额度是上限，不必用完</span></div><div class="stats"><div><small>最小间隔</small><strong id="interval"></strong></div><div><small>清醒时间</small><strong id="awake"></strong></div></div></section>
+<section class="hero card"><h2 id="headline"></h2><p class="sub" id="message"></p><div class="timer-ring" id="timerRing" role="timer" aria-label="距离下次可抽时间"><div class="timer" id="timer"></div></div><p class="next" id="next"></p><div class="actions"><button class="primary" id="record">点击开叭</button></div></section>
+<section class="card history"><div class="cardtop"><span>今日记录</span></div><div class="timeline" id="timeline"></div><div class="total-line" id="totalLine"></div></section><footer><span>记录保存在当前 BBLIFE 账户</span><button class="textbtn" id="export">导出记录 ↗</button></footer></main></div><dialog id="modal"><div id="dialogContent"></div></dialog><div class="toast" id="toast" role="status"></div><script src="{% static 'core/tools/bb-smoking/app.js' %}?v=2"></script><script src="{% static 'core/browser-backup.js' %}?v=20261125b" data-app="bblife" data-account="{{ request.user.pk }}" data-endpoint="{% url 'browser_backup' %}" defer></script></body></html>
+
+
+
+
+
+
+
+
+
+
+
+
+

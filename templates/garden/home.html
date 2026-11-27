@@ -1,0 +1,42 @@
+{% extends 'garden/base.html' %}
+{% block garden_content %}
+{% if tab == "today" %}
+  <div class="garden-heading"><div><h2>今日养护</h2><p>{{ today|date:"n月j日" }} · {{ season }}季 · {{ reminders|length }} 项待检查</p></div><a class="garden-button primary" href="{% url 'garden_new' %}">＋ 添加一盆</a></div>
+  {% for item in reminders %}
+    <article class="garden-task">
+      <div class="garden-task-icon" aria-hidden="true">{% if item.kind == "feed" %}🌱{% else %}💧{% endif %}</div>
+      <div class="garden-task-text"><a href="{% url 'garden_pot' item.pot_id %}">{{ item.pot.display_name }}</a><span> · {{ item.title }}</span><p>{{ item.tip }}</p></div>
+      <form class="garden-actions" method="post" action="{% url 'garden_record' item.pk %}">
+        {% csrf_token %}<input type="hidden" name="revision" value="{{ item.revision }}">
+        <button class="garden-button primary" name="action" value="done">已{{ item.get_kind_display }}</button>
+        <button class="garden-button" name="action" value="later">明天再看</button>
+        <button class="garden-button quiet" name="action" value="skip">跳过</button>
+      </form>
+    </article>
+  {% empty %}
+    <section class="garden-empty"><b>{% if pots %}今天的养护待办都清空了{% else %}小园还没有植物{% endif %}</b><p>{% if pots %}也可以去「我的小园」查看下次检查时间。{% else %}添加一盆，就能开始记录和设置检查提醒。{% endif %}</p><a class="garden-button" href="{% url 'garden_home' %}?tab={% if pots %}pots{% else %}guide{% endif %}">{% if pots %}查看我的小园{% else %}查看五种植物{% endif %}</a></section>
+  {% endfor %}
+  <details class="garden-panel garden-season"><summary>{{ season }}季养护提示</summary><p class="garden-muted">以实际气温、日照和植物状态为准。</p><dl>{% for name, tip in season_tips %}<dt>{{ name }}</dt><dd>{{ tip }}</dd>{% endfor %}</dl></details>
+{% elif tab == "pots" %}
+  <div class="garden-heading"><div><h2>我的小园</h2><p>{{ pots|length }} 盆植物</p></div><a class="garden-button primary" href="{% url 'garden_new' %}">＋ 添加一盆</a></div>
+  <div class="garden-grid">
+    {% for pot in pots %}
+      <a class="garden-card" href="{% url 'garden_pot' pot.pk %}">
+        {% if pot.guide %}{% include 'garden/plant_art.html' with entry=pot.guide species=pot.species %}{% else %}{% include 'garden/plant_art.html' %}{% endif %}
+        <div class="garden-card-body"><h3>{{ pot.display_name }}</h3><p>{{ pot.get_method_display }}{% if pot.location %} · {{ pot.location }}{% endif %}</p></div>
+      </a>
+    {% empty %}<p class="garden-muted">添加第一盆植物，开始记录养护。</p>{% endfor %}
+  </div>
+{% else %}
+  <div class="garden-heading"><div><h2>植物百科</h2><p>光照、浇水、施肥和四季养护</p></div></div>
+  <div class="garden-grid">
+    {% for entry in catalog %}
+      <a class="garden-card" href="{% url 'garden_guide' entry.key %}">
+        {% include 'garden/plant_art.html' %}
+        <div class="garden-card-body"><span class="garden-tag">{{ entry.type }}</span><h3>{{ entry.name }}</h3><p>{{ entry.summary }}</p></div>
+      </a>
+    {% endfor %}
+  </div>
+{% endif %}
+{% endblock %}
+

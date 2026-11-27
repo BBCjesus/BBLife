@@ -1,0 +1,1 @@
+<div class="finance-row-actions"><a class="text-link" href="{% url 'finance_record_edit' kind item.pk %}">编辑</a><form method="post" action="{% url 'finance_record_delete' kind item.pk %}" onsubmit="return confirm('确定删除这条记录？')">{% csrf_token %}<button class="text-link danger-link">删除</button></form></div>

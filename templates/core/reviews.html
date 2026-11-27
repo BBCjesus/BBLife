@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% load lifeos_tags %}
+{% block title %}复盘中心 · BB Life{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">REFLECTION</div><h1>复盘中心</h1><p class="muted">回看行动，找到下一步。</p></div></div>
+<div class="review-actions">
+  <a class="panel review-action" href="{% url 'daily_review' %}"><span class="eyebrow">DAILY</span><h2>写每日复盘 →</h2><p>完成了什么 · 遇到什么 · 下一步是什么</p></a>
+  <a class="panel review-action" href="{% url 'weekly_review' %}"><span class="eyebrow">WEEKLY</span><h2>写每周复盘 →</h2><p>任务完成 · 兴趣执行 · 长期目标 · 本周反思 · 下周安排</p></a>
+</div>
+<div class="two-column reviews-grid">
+  <section class="panel" id="daily-records">
+    <div class="panel-head"><div><h2>每日记录</h2><p>{% if daily_q %}找到 {{ daily|length }} 条{% else %}最近 30 条{% endif %}</p></div></div>
+    <form class="review-search" method="get" action="{% url 'reviews' %}">
+      <input type="hidden" name="weekly_q" value="{{ weekly_q }}">
+      <input class="input" type="search" name="daily_q" value="{{ daily_q }}" placeholder="搜索每日复盘内容" aria-label="搜索每日复盘" maxlength="120">
+      <button class="button" type="submit">搜索</button>
+      {% if daily_q %}<a class="text-link" href="{% url 'reviews' %}?weekly_q={{ weekly_q|urlencode }}">清除</a>{% endif %}
+    </form>
+    {% for entry in daily %}
+      <a class="history-row link-row" href="{% url 'daily_review' %}?date={{ entry.date|date:'Y-m-d' }}{% if daily_q %}&amp;daily_q={{ daily_q|urlencode }}&amp;highlight={{ daily_q|urlencode }}{% endif %}{% if weekly_q %}&amp;weekly_q={{ weekly_q|urlencode }}{% endif %}"><strong>{{ entry.date|date:'Y年n月j日' }}</strong><span>{{ entry.match_excerpt|default:entry.next_step|default:entry.completed|review_excerpt|truncatechars:60 }}</span><small>查看 →</small></a>
+    {% empty %}
+      <div class="empty compact"><p>{% if daily_q %}没有找到包含“{{ daily_q }}”的每日复盘。{% else %}还没有每日复盘。{% endif %}</p></div>
+    {% endfor %}
+  </section>
+  <section class="panel" id="weekly-records">
+    <div class="panel-head"><div><h2>每周记录</h2><p>{% if weekly_q %}找到 {{ weekly|length }} 条{% else %}最近 20 条{% endif %}</p></div></div>
+    <form class="review-search" method="get" action="{% url 'reviews' %}">
+      <input type="hidden" name="daily_q" value="{{ daily_q }}">
+      <input class="input" type="search" name="weekly_q" value="{{ weekly_q }}" placeholder="搜索每周复盘内容" aria-label="搜索每周复盘" maxlength="120">
+      <button class="button" type="submit">搜索</button>
+      {% if weekly_q %}<a class="text-link" href="{% url 'reviews' %}?daily_q={{ daily_q|urlencode }}">清除</a>{% endif %}
+    </form>
+    {% for entry in weekly %}
+      <a class="history-row link-row" href="{% url 'weekly_review' %}?week={{ entry.week_start|date:'Y-m-d' }}{% if weekly_q %}&amp;weekly_q={{ weekly_q|urlencode }}&amp;highlight={{ weekly_q|urlencode }}{% endif %}{% if daily_q %}&amp;daily_q={{ daily_q|urlencode }}{% endif %}"><strong>{{ entry.week_start|date:'Y年n月j日' }} 起</strong><span>{{ entry.match_excerpt|default:entry.wins|default:entry.reflection|default:entry.focus|review_excerpt|truncatechars:55 }}</span><small>查看 →</small></a>
+    {% empty %}
+      <div class="empty compact"><p>{% if weekly_q %}没有找到包含“{{ weekly_q }}”的每周复盘。{% else %}还没有每周复盘。{% endif %}</p></div>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

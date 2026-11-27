@@ -1,0 +1,6 @@
+{% load lifeos_tags %}
+<div data-review-field>
+  {{ field }}
+  <div class="input blackboard-wysiwyg" role="textbox" aria-multiline="true" contenteditable="true"
+    data-review-editor data-rich-prefix="{{ field.field.widget.rich_text_prefix }}" data-review-html="{{ field.value|review_editor_html }}" hidden></div>
+</div>

@@ -1,0 +1,19 @@
+{
+  "name": "笑杯研究所 · 选择困难症急救站",
+  "short_name": "笑杯研究所",
+  "description": "可爱搞笑的笑杯随机模拟小工具，仅供娱乐。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fffaf3",
+  "theme_color": "#fff4e8",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

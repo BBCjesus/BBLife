@@ -1,0 +1,18 @@
+{% extends 'garden/base.html' %}
+{% block garden_content %}
+<div class="garden-heading"><h2>{% if pot.pk %}编辑{{ pot.display_name }}{% else %}添加一盆{% endif %}</h2></div>
+<section class="garden-panel garden-edit">
+  <form method="post" enctype="multipart/form-data" class="stack-form">
+    {% csrf_token %}{% include 'core/form_fields.html' with form=form %}
+    <div class="garden-actions"><button class="garden-button primary">保存植物</button>
+      {% if pot.pk %}<a class="garden-button" href="{% url 'garden_pot' pot.pk %}">取消</a>{% else %}<a class="garden-button" href="{% url 'garden_home' %}?tab=pots">取消</a>{% endif %}
+    </div>
+  </form>
+  {% if pot.pk %}
+  <form class="garden-delete" method="post" action="{% url 'garden_delete' pot.pk %}" onsubmit="return confirm('移走这盆植物并删除它的提醒和养护记录？')">
+    {% csrf_token %}<button class="garden-button quiet">移走这盆植物</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}
+

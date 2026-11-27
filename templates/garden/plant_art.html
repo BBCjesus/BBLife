@@ -1,0 +1,13 @@
+{% load static %}
+<div class="garden-art {{ entry.tone|default:'mint' }}">
+  {% if pot.photo_type %}
+    <img src="{% url 'garden_photo' pot.pk %}" alt="{{ pot.display_name }}的实拍照">
+  {% elif entry.key %}
+    <img src="{% static 'garden/plants/' %}{{ entry.key }}.webp" alt="{{ entry.name }}插画" loading="lazy">
+  {% elif species %}
+    <img src="{% static 'garden/plants/' %}{{ species }}.webp" alt="{{ entry.name }}插画" loading="lazy">
+  {% else %}
+    <span aria-hidden="true">🪴</span>
+  {% endif %}
+</div>
+

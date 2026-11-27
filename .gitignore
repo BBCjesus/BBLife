@@ -1,0 +1,135 @@
+# BBLife candidate only: not installed in H:/GPT/lifeos.
+# Python environments, caches, packaging and tests
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pyre/
+.tox/
+.nox/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+junit.xml
+*.egg-info/
+.eggs/
+
+# Node dependencies and caches; keep package manifests and lockfiles
+node_modules/
+.npm/
+.pnpm-store/
+.yarn/cache/
+
+# SQLite databases and sidecars, in any directory
+*.sqlite
+*.sqlite3
+*.db
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
+*.db-wal
+*.db-shm
+*.db-journal
+
+# Real environment configuration; examples are reviewed source
+.env
+.env.*
+!.env.example
+
+# Browser business snapshots, profiles and authentication state
+.browser-backups/
+.browser-profiles/
+browser-profile/
+browser-profiles/
+playwright/.auth/
+storage-state*.json
+storageState*.json
+auth-state*.json
+browser-state*.json
+Cookies
+Cookies-journal
+Login Data
+Login Data-journal
+Web Data
+Web Data-journal
+
+# Project runtime locations (root scoped to protect tests/static source)
+/data/
+/media/
+/uploads/
+/attachments/
+/runtime/
+/.runtime/
+/storage/
+/user-data/
+/browser-data/
+/logs/
+*.log
+*.log.*
+
+# Backups, archives, generated build/install outputs
+backups/
+/backup/
+*.bak
+*.backup
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.gz
+*.bz2
+*.xz
+*.7z
+*.rar
+staticfiles/
+/build/
+/dist/
+/artifacts/
+*.egg
+*.whl
+
+# Private keys, credentials and local secret configuration
+.ssh/
+.aws/
+.gnupg/
+secrets/
+.secret*
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.kdbx
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+credentials.json
+credentials.*.json
+auth.json
+auth.*.json
+service-account*.json
+service_account*.json
+*.token
+.npmrc
+.pypirc
+.netrc
+!credentials.example.json
+!auth.example.json
+
+# OS/editor temporary files
+.DS_Store
+Thumbs.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+System Volume Information/
+*~
+*.swp
+*.swo
