@@ -32,8 +32,6 @@ def lifeos_theme(request):
             active = "habit" in url_name
         elif key == "reviews":
             active = "review" in url_name
-        elif key == "life_center":
-            active = url_name in {"life_center", "exercise_health", "finance_records"} or url_name.startswith("garden_")
         elif key == "week":
             active = url_name == "week" or url_name.startswith("weekly_focus")
         else:

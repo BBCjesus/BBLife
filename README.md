@@ -1,95 +1,77 @@
 # BBLife V1.0
 
-Local-first 的个人生活管理工作台，围绕目标、周计划、任务、执行与复盘。当前实现为 Django 5.2、SQLite、Django Templates 与原生前端的单体应用，不开放公开注册，不接入 AI 外部服务。
+Local-first 的个人目标与行动管理系统，围绕目标、阶段计划、任务、行动、习惯、日历与日/周复盘形成闭环。技术基础保持 Django 5.2、SQLite、Django Templates、原生 JavaScript/CSS；不开放公开注册，不接入外部 AI 服务。
 
-本文描述隔离工程基线，尚未接管H:/GPT/lifeos正式运行项目。工程Git基线不等于公众产品发布；安装包、镜像和新运行服务未交付。
+依据：2026-11-27《BBLIFE-2.5.5-ENGINEERING-V2》。本文描述已确认的长期制度和实际实施状态，不表示新版生产实例已经建成。
 
-## 当前实现
+## 核心产品范围
 
-- 今日工作台、周视图、长期目标、任务、习惯、固定时间安排、独立日历提醒及日/周复盘。
-- 待办/进行中的逾期任务按现有规则顺延；未完成周重点在新一周以副本顺延，避免重复生成并保留历史。
-- 生活中心提供运动健康、100 天减脂计划、财务记录、窗台小园、BB NOTES、BB 戒烟室及现有静态小工具。
-- 减脂计划包含周/日饮食和运动安排、体重记录与复盘；复盘页含日历入口。
-- 黑板、笔记及相关编辑入口使用原位 Markdown 交互，支持高亮语法、快捷键及现有自动保存行为。
-- Charcoal 深色和浅色主题；Django 原生认证、管理员后台及按用户隔离的数据。
-- 首个超级用户创建时初始化默认领域、习惯和设置。
-- 数据以 SQLite 为主；部分工具的浏览器业务数据需另行导出。BB 戒烟室使用 SQLite 并按账户隔离，保留现有浏览器旧记录导入逻辑。
-- 窗台小园当前提供植物百科、照片、养护待办与记录；模拟播种/生长/采收属于未来构想。
+- 目标、任务、习惯、日历及时间安排。
+- 今日工作台、轻量 Blackboard、DailyReview、WeeklyReview。
+- 周计划、阶段安排、用户认证和数据隔离。
 
-以上“当前实现”来自现有代码和项目说明，不表示本轮重新验收了全部业务功能。
+保留 HabitLog.note、HabitLog.notes、BlackboardNote、Task.actual_minutes、Task.estimated_minutes 及核心关系。Blackboard 是核心工作台随手记，不属于退役 BB NOTES。
 
-餐次采用手动新增：空白日期不自动出现餐次，点击添加后显示未保存表单；保存不再预留下一空白餐。已保存记录可编辑/删除，数量与进度按数据库记录统计；不新增热量计算能力。历史空白记录和编号间隙不会因打开页面被清理或补齐。
+TimeLog、PeriodReview、生活中心及已确认退出的小插件、UserSetting.tool_order 不属于 V1.0，已从候选运行实现中退出。历史迁移完整保留；源码收敛不代表正式数据库已执行退役迁移。笑杯仅保留一次性 SW 退役桥接，真实部署及最终删除仍待批准。
 
-## 当前 Windows 开发入口
+## 长期工程目录
 
-在拯救者 Windows 的 H:/GPT/lifeos 使用 PowerShell。需要 Python 3.10+；requirements.txt 声明 Django>=5.2,<5.3，Gunicorn 仅在非 Windows 安装。未安装依赖时需要访问相应软件源。
+| 目录 | 职责 |
+| --- | --- |
+| `H:/Engineering/BBLife/repository` | 唯一源码和 Git 历史权威，日常开发/集成 |
+| `H:/Engineering/BBLife/test-environment` | 隔离 Python、虚构测试数据与配置 |
+| `H:/Engineering/BBLife/production` | 唯一正式运行实例目标，与仓库物理分离 |
+| `H:/Engineering/BBLife/protected-backups` | 保护备份及必要恢复资料 |
+| `H:/Engineering/BBLife/reports` | 工程审查、实施、验收与发布记录 |
 
-现有启动脚本：
-```powershell
-Set-Location H:\GPT\lifeos
-.\scripts\run_windows.bat
-```
+旧项目 `H:/GPT/lifeos` 在新版接管和恢复验证前保留为现用数据/旧环境及回滚参考，不接受新版日常开发，不改名为另一个正式目标，不提前清理。现有 database-audit/git-staging 是受保护历史资料，不因简图省略就删除。
 
-脚本在缺少虚拟环境时创建 .venv、安装依赖，且每次都会执行数据库迁移，再启动开发服务器。执行前必须确认当前任务已授权这些写操作；本轮没有执行。它是开发入口，不是 Windows Desktop 安装包。
+## 当前状态与下一步
 
-默认浏览器地址为 http://127.0.0.1:8000/。首次管理员可在另一个终端、确认目标数据库及授权后创建：
-```powershell
-.venv\Scripts\python.exe manage.py createsuperuser
-```
-管理员后台为 /admin/。
+- 仓库根提交 fe4ca15cbffe819bb23f248b87b941932c2e8749 保留。HabitLog 修复、B2 模型退役和0056在未提交候选中；直接导出当前HEAD会遗漏它们。
+- 正式旧库的 B4 已验证状态是0055、两个退役表各0条；正式0056尚未执行。维护窗口、配置、代码/数据配套和执行授权均须再次确认。
+- D0 文档固化与 D1.3 核心源码收敛已完成；D2 稳定 Git 基线正在审查，尚未提交。D3环境建设、D4备份解耦、D5数据接管、D6旧环境退出及E正式验收仍待逐阶段批准。
+- 候选保留13个核心模型，新增0057/0058退役迁移；空库重建和虚构旧结构升级已验证。正式数据库迁移须按实际起点另行批准，不能沿用“仅0056”清单。历史工程报告保留原文。
+- 工作台目标在同优先级、同创建时间时，以主键倒序稳定排序。固定并列时间戳测试已先复现失败，修复后3项定向测试通过；按用户批准未重跑全量。D1.3原有99/100结果保留，不改写为本轮全量通过。
 
-## 配置与已知限制
+截至本次审查，没有建立production、启动正式实例、创建Git提交/分支、修改外部备份系统或迁移正式库。隔离虚构环境的测试与临时浏览器验证已有独立记录。
 
-开发启动现在明确读取项目根目录 .env；可通过 BBLIFE_ENV_FILE 选择已存在的绝对路径配置文件。优先级为：启动进程环境变量 > 选定配置文件 > 非敏感默认值。空环境变量也优先，不回退到文件密钥。不同实例不要设置共用的全局用户/系统密钥。
+## 配置与运行边界
 
-首次开发准备：复制 .env.example 为 .env，使用安全随机源生成独立实例密钥并填入DJANGO_SECRET_KEY，后续启动/升级保持该值。程序不会自动生成或轮换密钥；示例空值不能直接启动。不要把密钥、真实.env或数据库提交Git。也可以由调用方直接注入进程环境变量而不创建.env。
+目标production布局为 app/、.venv/、.env、data/db.sqlite3、.browser-backups/、logs/、releases/。源码只从验收Git版本按发布manifest生成，不复制整个repository，不在production维护第二套Git历史。
 
-格式为一行KEY=VALUE，支持整行#注释及成对单/双引号；不执行Shell/PowerShell，不展开变量，不支持export、多行或行尾注释。允许项为DJANGO_SECRET_KEY、DJANGO_DEBUG、DJANGO_ALLOWED_HOSTS、DJANGO_TIME_ZONE、DJANGO_DATABASE_PATH；未知项或非法格式报错，不回显内容。BBLIFE_ENV_FILE只通过进程环境指定。
+当前配置实现可通过进程变量 `BBLIFE_ENV_FILE` 指定已存在的绝对配置文件，通过 `DJANGO_DATABASE_PATH` 指定绝对数据库路径。进程环境优先于选定文件，空环境变量也优先；程序不自动生成或轮换密钥。配置缺失/空密钥会拒绝启动。
 
-密钥缺失、空值或纯空白会明确拒绝启动，固定开发默认值已从隔离源码移除，SECRET_KEY_FALLBACKS为空。只校验配置可运行 scripts/run_windows.bat --check；入口如缺少虚拟环境仍会创建环境/安装依赖，但不会迁移或启动服务器。默认运行仍会先迁移，请事先确认数据库和授权。
+当前允许的文件项为 DJANGO_SECRET_KEY、DJANGO_DEBUG、DJANGO_ALLOWED_HOSTS、DJANGO_TIME_ZONE、DJANGO_DATABASE_PATH；一行KEY=VALUE，支持整行注释和成对引号，不执行Shell或变量展开。真实配置与Git隔离，示例空值不能上线。
 
-DJANGO_DATABASE_PATH可指定绝对SQLite文件路径；缺省仍使用项目根目录db.sqlite3。选择新路径不会搬移原数据库。浏览器备份和其他运行数据的全面路径规划尚未实施。
+**当前BASE_DIR仍是源码根。** 将源码放到production/app后，必须在D3明确选中production/.env和production/data/db.sqlite3；缺省app/.env、app/db.sqlite3不是正式路径契约。浏览器导出目前也随BASE_DIR，production根级导出和日志适配尚未实施，D3需先出差异再验证，不凭文档认定已经可用。
 
-这些改造只在隔离源码中，正式项目及运行密钥未切换。接管前必须为正式实例建立独立持久配置，经授权安排维护窗口、保护数据并验证启动；密钥更换可能使旧会话失效。
+同一实例升级不随意更换原SECRET_KEY，不复用测试密钥；来源未知则停止配置接管。正式环境的独立venv在D3获准后创建或验证，不直接移动旧venv。旧venv仍被外部手动备份入口引用，保持原样直到D4/D6批准。
+
+正式启动和迁移须分离。现有 scripts/run_windows.bat / start_windows.py 是开发入口，会自动迁移，缺少环境时还可能安装依赖；--check也不能视为获准的正式安全预检。本文件不提供自动运行这些旧入口的操作步骤。
 
 ## 备份与恢复
 
-本机现有统一备份由外部配置工作区的 backup-system/Run-Backup.ps1 -Kind projects 管理，目标为小米备份存储。该脚本不属于本源码仓库；本项目中的相对路径不能当作可直接运行的仓库命令。
+外部统一备份与项目内浏览器导出分别核验。外部Run-Backup.ps1、backup.py、project_archive.py及现役任务仍有旧项目路径或解释器依赖；D4需在批准后指向production并验证一致性、成功记录和独立恢复，不能只改一个目录名。
 
-SQLite 使用 backup API 生成一致性快照，浏览器业务数据单独导出。恢复前停止相关写入、保护当前数据、核验批次 SHA256，并按该批次恢复说明操作。不要直接复制运行中的数据库。
+SQLite使用backup API等一致性方法，不复制正在写入的裸主文件。保护代码版本、配置来源、数据库迁移、文件摘要和浏览器最近成功导出；数据库与浏览器导出不能相互替代。关闭页面或导出失败时不能声称已捕获最新草稿。
 
-旧 scripts/backup_windows.bat 已从当前工作区删除，不恢复它。现有 scripts/restore_windows.bat 会直接覆盖根目录数据库，缺少完整停止/保护/校验流程；它需要人工前置检查及明确授权，不是已经验收的新架构恢复工具。
+旧 scripts/restore_windows.bat 会直接覆盖根库，不符合新实例布局与保护流程，不得自动执行。恢复到新隔离位置验证，与真实恢复覆盖正式库分别批准。正式接管并验证新备份恢复前，不解除旧备份来源或清理历史归档。
 
-设置页的浏览器数据备份可查看状态、下载/恢复允许的业务 JSON。页面打开时按变更及定时导出；页面关闭或导出失败时只能保存最后成功版本，不能声称捕获最新数据。恢复前关闭其他标签页并保护恢复前副本。数据库备份不能替代浏览器数据导出，反之亦然。
+## 开发、Git与验证
 
-## 开发验证
+main只接收已确认、验收的V1.0核心产品；develop在D2验收并获准后建立，feature/*承载独立任务、release/*负责冻结验收。提交、分支、远程认证与推送分别批准，不重写根历史，不自动覆盖已验收未提交补丁。
 
-系统检查示例：
-```powershell
-.venv\Scripts\python.exe manage.py check
-```
-测试、makemigrations 和 migrate 的具体使用见 [DEVELOPMENT](docs/DEVELOPMENT.md)。测试应指向隔离测试环境；迁移、恢复和启动不是只读命令，不要未经授权对运行实例执行。
+测试使用明确的隔离配置和虚构数据库，不能连接正式库。真实来源副本核验属于另批授权。Python、JavaScript、浏览器、权限、Blackboard及日周复盘均记录真实结果；代码测试通过不替代正式运行和恢复验收。
 
-## 架构方向与能力状态
-
-已确认但尚待工程化实施：Windows Desktop 与 Docker Self-hosted 双交付、Windows 正式开发、小米 Linux Stable/Beta、main工程根提交及后续develop分支规划、私有源码库与公开发布库隔离、统一产品版本。WSL 可选；阿里云只发布经审核静态内容。
-
-当前未交付：Windows 安装包、Dockerfile/Compose 部署链路、原项目Git接管、GitHub Actions 自动构建发布、实例密钥自动初始化与运行目录迁移。不能把文档规划当作可用功能。
-
-未来可按需要评估账号维护、园艺模拟等产品能力；不预设交付时间，也不因此重构现有单体应用。
+Windows Desktop与Docker Self-hosted继续共用核心源码；小米Linux测试/后续环境、桌面包装和容器发布链路仍按需建设，不把规划当已部署能力。WSL不是必要开发/恢复链路。
 
 ## 工程文档
 
-- [项目协作规则](AGENTS.md)
-- [架构及决策](docs/ARCHITECTURE.md)
-- [开发、分支和验证](docs/DEVELOPMENT.md)
-- [环境、数据、密钥和回滚规划](docs/DEPLOYMENT.md)
+- [协作规则](AGENTS.md)
+- [架构与决策](docs/ARCHITECTURE.md)
+- [开发、Git与测试](docs/DEVELOPMENT.md)
+- [正式实例与部署边界](docs/DEPLOYMENT.md)
+- [发布清单与部署manifest设计](docs/RELEASE_MANIFEST.md)
 
-文档中的待确认参数须在实施前验证；不含真实凭据或私人业务数据。
-
-
-## 完整源码与两种发行
-ADR-018/019确认：私有源码保留全部168个已验收路径，不按公众范围提前裁剪。main是稳定、安全、可用的完整源码，不要求所有模块达到最终产品成熟度；公众产品化与发行另行验收。
-Personal Edition为个人完整版；Public Edition只开放经过公众验收的功能，来源于main验收版本标签。共用源码、历史及版本号，功能配置与必要构建隔离留待阶段3，禁用不只隐藏入口。本轮未实施发行开关、构建裁剪或公众发布，也未创建长期发行分支。
-主要环境为Dev（拯救者）、Beta（小米独立测试数据，可验证两版配置）、Stable（小米个人稳定运行）。Windows Desktop/Docker为交付方式。步骤2.5.3仅创建main一个工程根提交，develop及产品版本规范在2.6确定，无本轮产品标签。
-提交身份采用GitHub noreply，仅仓库级；设备认证独立配置、不共享SSH私钥，详见工程文档。
+V2取代此前将旧项目改名作为正式运行目标及保留全部历史功能进入main的路线；历史报告保留原文，当前工程规则以本组文档为准。

@@ -1,5 +1,20 @@
-const CACHE_NAME = 'xiaobei-v3';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
-self.addEventListener('install', event => { event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(FILES))); self.skipWaiting(); });
-self.addEventListener('activate', event => { event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))); self.clients.claim(); });
-self.addEventListener('fetch', event => { if (event.request.method !== 'GET') return; event.respondWith(caches.match(event.request).then(cached => cached || fetch(event.request).then(response => { const copy = response.clone(); caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)); return response; }).catch(() => caches.match('./index.html')))); });
+/* One-time retirement bridge. Deployment and final removal require approval. */
+'use strict';
+const RETIRED_SCOPE = '/static/core/tools/xiaobei-site/';
+const RETIRED_SCRIPT = RETIRED_SCOPE + 'sw.js';
+self.addEventListener('install', event => {
+  const scope = new URL(self.registration.scope);
+  if (scope.origin === self.location.origin && scope.pathname === RETIRED_SCOPE &&
+      self.location.pathname === RETIRED_SCRIPT) event.waitUntil(self.skipWaiting());
+});
+self.addEventListener('activate', event => {
+  const scope = new URL(self.registration.scope);
+  if (scope.origin !== self.location.origin || scope.pathname !== RETIRED_SCOPE ||
+      self.location.pathname !== RETIRED_SCRIPT) return;
+  event.waitUntil((async () => {
+    // Only the cache name established by the reviewed source is authorized.
+    await caches.delete('xiaobei-v3');
+    await self.registration.unregister();
+  })());
+});
+// No fetch handler, caches.keys(), clients.claim(), navigation or storage access.

@@ -5,7 +5,6 @@ NAV_ITEMS = [
     ("tasks", "任务中心", "☷"),
     ("projects", "长期目标", "▱"),
     ("habits", "我的习惯", "◉"),
-    ("life_center", "生活中心", "⌂"),
     ("reviews", "复盘中心", "↗"),
 ]
 
@@ -16,7 +15,6 @@ DASHBOARD_ITEMS = [
     ("tasks", "今日任务"),
     ("upcoming_tasks", "后续任务"),
     ("projects", "长期目标（进行中的目标）"),
-    ("fat_loss", "100 天减脂计划"),
     ("habits", "今日习惯"),
     ("time_planning", "时间规划"),
     ("reminders", "日历提醒"),

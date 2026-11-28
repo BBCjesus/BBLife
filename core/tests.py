@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
-from .models import BlackboardNote, CalendarEvent, CustomExerciseType, DailyReview, Domain, ExerciseCategory, ExerciseLog, FinanceBalanceSnapshot, FinanceDebt, FinanceIncome, FinanceMonthlyExpense, FinanceNetWorth, Habit, HabitLog, MealEntry, Project, SmokingRoomState, Task, TimeBlock, UserSetting, WeeklyFocusTask, WeeklyReview
+from .models import BlackboardNote, CalendarEvent, DailyReview, Domain, Habit, HabitLog, Project, Task, TimeBlock, UserSetting, WeeklyFocusTask, WeeklyReview
 
 User = get_user_model()
 
@@ -125,58 +125,10 @@ class LifeOSAccessTests(TestCase):
 
     def test_authenticated_navigation_pages_render(self):
         self.client.force_login(self.user)
-        for name in ("today", "week", "weekly_plan_create", "tasks", "projects", "habits", "life_center", "exercise_health", "finance_records", "reviews", "daily_review", "weekly_review", "settings", "domains", "time_planning", "calendar_event_create"):
+        for name in ("today", "week", "weekly_plan_create", "tasks", "projects", "habits", "reviews", "daily_review", "weekly_review", "settings", "domains", "time_planning", "calendar_event_create"):
             with self.subTest(page=name):
                 self.assertEqual(self.client.get(reverse(name)).status_code, 200)
 
-    def test_life_center_links_both_local_tools(self):
-        self.client.force_login(self.user)
-        response = self.client.get(reverse("life_center"))
-        self.assertContains(response, "仓位计算器")
-        self.assertContains(response, "笑杯占扑")
-        self.assertContains(response, "BB戒烟室")
-        self.assertContains(response, reverse("bb_smoking"))
-        self.assertContains(response, "/static/core/tools/cangwei/index.html")
-        self.assertContains(response, "/static/core/tools/xiaobei-site/index.html")
-        self.assertNotContains(response, ">小工具<")
-        self.assertRedirects(self.client.get("/tools/"), reverse("life_center"))
-
-    def test_bb_smoking_requires_login(self):
-        self.assertEqual(self.client.get(reverse("bb_smoking")).status_code, 302)
-        self.client.force_login(self.user)
-        self.assertContains(self.client.get(reverse("bb_smoking")), "BB戒烟室")
-
-    def test_bb_smoking_state_is_shared_by_account_with_conflict_protection(self):
-        url = reverse("bb_smoking_state")
-        state = {"version": 1, "plan": {"wake": "08:00", "sleep": "18:00", "limit": 10},
-                 "days": {}, "skips": {}, "dayRates": {}, "mainHeadline": "少叭一口",
-                 "finance": {"brand": "", "packPrice": 20, "perPack": 20, "item": "", "itemPrice": 0}}
-        self.assertEqual(self.client.get(url).status_code, 302)
-        self.client.force_login(self.user)
-        self.assertIsNone(self.client.get(url).json()["state"])
-        response = self.client.post(url, json.dumps({"state": state, "revision": 0}), content_type="application/json")
-        self.assertEqual(response.json()["revision"], 1)
-        state["skips"]["2026-11-19"] = [{"time": 123456789, "amount": 1}]
-        response = self.client.post(url, json.dumps({"state": state, "revision": 1}), content_type="application/json")
-        self.assertEqual(response.json()["revision"], 2)
-        self.assertEqual(self.client.get(url).json()["state"]["skips"], state["skips"])
-        self.assertEqual(self.client.post(url, json.dumps({"state": state, "revision": 1}), content_type="application/json").status_code, 409)
-        self.client.force_login(self.other)
-        self.assertIsNone(self.client.get(url).json()["state"])
-        self.assertEqual(SmokingRoomState.objects.count(), 1)
-
-    def test_bb_smoking_state_rejects_bad_input_and_missing_csrf(self):
-        url = reverse("bb_smoking_state")
-        self.client.force_login(self.user)
-        self.assertEqual(self.client.post(url, '{"state":{},"revision":0}', content_type="application/json").status_code, 400)
-        protected = Client(enforce_csrf_checks=True)
-        protected.force_login(self.user)
-        self.assertEqual(protected.post(url, '{}', content_type="application/json").status_code, 403)
-        page = protected.get(reverse("bb_smoking"))
-        self.assertContains(page, 'name="csrf-token"')
-        self.assertContains(page, reverse("bb_smoking_state"))
-        self.assertEqual(protected.post(url, '{}', content_type="application/json",
-                                        HTTP_X_CSRFTOKEN=protected.cookies["csrftoken"].value).status_code, 400)
 
 class LifeOSWorkflowTests(TestCase):
     def test_dashboard_task_and_habit_toggles_return_ajax_state(self):
@@ -207,6 +159,25 @@ class LifeOSWorkflowTests(TestCase):
         self.assertContains(response, "长期目标")
         self.assertContains(response, reverse("projects"))
         self.assertNotContains(response, "Paused project")
+
+    def test_dashboard_project_order_breaks_equal_timestamps_by_pk(self):
+        user = User.objects.create_user(username="dashboardties")
+        other = User.objects.create_user(username="dashboardtiesother")
+        stamp = local_datetime(date(2026, 11, 28), time(10))
+        older = Project.objects.create(user=user, name="Older", status=Project.Status.DOING, priority=Project.Priority.TOP)
+        first = Project.objects.create(user=user, name="Tie first", status=Project.Status.DOING, priority=Project.Priority.TOP)
+        second = Project.objects.create(user=user, name="Tie second", status=Project.Status.DOING, priority=Project.Priority.TOP)
+        lower = Project.objects.create(user=user, name="Lower", status=Project.Status.DOING, priority=Project.Priority.HIGH)
+        paused = Project.objects.create(user=user, name="Paused", priority=Project.Priority.TOP, status=Project.Status.PAUSED)
+        foreign = Project.objects.create(user=other, name="Foreign", status=Project.Status.DOING, priority=Project.Priority.TOP)
+        Project.objects.filter(pk__in=[first.pk, second.pk, paused.pk, foreign.pk]).update(created_at=stamp)
+        Project.objects.filter(pk=older.pk).update(created_at=stamp - timedelta(days=1))
+        Project.objects.filter(pk=lower.pk).update(created_at=stamp + timedelta(days=1))
+        self.client.force_login(user)
+        for _ in range(2):
+            response = self.client.get(reverse("today"))
+            self.assertEqual([item.pk for item in response.context["ongoing_projects"]],
+                             [second.pk, first.pk, older.pk, lower.pk])
 
     def test_dashboard_lists_future_and_unscheduled_active_tasks_with_separate_limits(self):
         user = User.objects.create_user(username="upcomingtasks", password="S3cure-pass-123")
@@ -458,261 +429,6 @@ class LifeOSWorkflowTests(TestCase):
         saved = WeeklyReview.objects.get(user=user, week_start=start)
         self.assertEqual(saved.reflection, "下次需要提前拆分任务")
 
-    def test_life_center_has_health_and_finance_entries(self):
-        user = User.objects.create_user(username="lifecenter", password="S3cure-pass-123")
-        self.client.force_login(user)
-        response = self.client.get(reverse("life_center"))
-        self.assertContains(response, "运动健康")
-        self.assertContains(response, reverse("exercise_health"))
-        self.assertContains(response, "财务记录")
-        self.assertContains(response, reverse("finance_records"))
-        self.assertContains(self.client.get(reverse("finance_records")), "新增资金记录")
-
-    def test_finance_records_are_private_and_support_create_edit_delete(self):
-        user = User.objects.create_user(username="financeowner", password="S3cure-pass-123")
-        other = User.objects.create_user(username="financeother", password="S3cure-pass-456")
-        self.client.force_login(user)
-        today = timezone.localdate()
-        response = self.client.post(reverse("finance_records"), {
-            "kind": "debt", "date": today.isoformat(), "creditor": "测试债主",
-            "amount": "12345", "interest_rate": "8", "due_date": "", "notes": "分期还款",
-        })
-        self.assertRedirects(response, reverse("finance_records") + "#debts")
-        debt = FinanceDebt.objects.get(user=user, creditor="测试债主")
-        self.assertEqual(debt.amount, 12345)
-        edit_url = reverse("finance_record_edit", args=["debt", debt.pk])
-        self.assertEqual(self.client.get(edit_url).status_code, 200)
-        response = self.client.post(edit_url, {
-            "date": today.isoformat(), "creditor": "修改后的债主", "amount": "23456",
-            "interest_rate": "5", "due_date": "", "notes": "已修改",
-        })
-        self.assertRedirects(response, reverse("finance_records") + "#debts")
-        debt.refresh_from_db()
-        self.assertEqual(debt.creditor, "修改后的债主")
-        self.assertEqual(debt.amount, 23456)
-        self.assertEqual(self.client.get(reverse("finance_record_edit", args=["debt", 999999])).status_code, 404)
-        self.assertEqual(FinanceDebt.objects.filter(user=other).count(), 0)
-        self.client.force_login(other)
-        self.assertEqual(self.client.get(edit_url).status_code, 404)
-        self.client.force_login(user)
-        response = self.client.post(reverse("finance_record_delete", args=["debt", debt.pk]))
-        self.assertRedirects(response, reverse("finance_records") + "#debts")
-        self.assertFalse(FinanceDebt.objects.filter(pk=debt.pk).exists())
-
-    def test_finance_overview_calculates_totals_and_renders_all_ledgers(self):
-        user = User.objects.create_user(username="financeoverview", password="S3cure-pass-123")
-        today = timezone.localdate()
-        balance = FinanceBalanceSnapshot.objects.create(user=user, date=today, industrial_bank=1000, construction_bank=2000)
-        FinanceDebt.objects.create(user=user, date=today, creditor="银行", amount=500)
-        FinanceIncome.objects.create(user=user, date=today, game=10)
-        FinanceMonthlyExpense.objects.create(user=user, month=today.replace(day=1), dining=30)
-        networth = FinanceNetWorth.objects.create(user=user, date=today)
-        self.client.force_login(user)
-        response = self.client.get(reverse("finance_records"))
-        self.assertEqual(response.context["assets_total"], 3000)
-        self.assertEqual(response.context["debt_total"], 500)
-        self.assertEqual(response.context["net_worth"], 2500)
-        self.assertEqual(networth.funds, 3000)
-        self.assertEqual(networth.debts, 500)
-        self.assertEqual(networth.net_worth, 2500)
-        self.assertEqual(response.context["income_total"], 10)
-        for text in ("资金", "负债", "收入", "月开销", "净资产", "横向对比图"):
-            if text == "横向对比图":
-                self.assertContains(response, "finance-chart")
-            else:
-                self.assertContains(response, text)
-
-        balance.stocks = 2500
-        balance.save()
-        networth.refresh_from_db()
-        self.assertEqual(networth.funds, 5500)
-        self.assertEqual(networth.net_worth, 5000)
-
-    def test_finance_net_worth_shows_latest_balance_and_debt_without_manual_entry(self):
-        user = User.objects.create_user(username="latestfinance", password="S3cure-pass-123")
-        FinanceBalanceSnapshot.objects.create(user=user, date=date(2026, 10, 14), industrial_bank=108963)
-        FinanceNetWorth.objects.create(user=user, date=date(2026, 10, 14))
-        FinanceBalanceSnapshot.objects.create(user=user, date=date(2026, 11, 18), industrial_bank=105199)
-        for amount in (79405, 13000, 140000):
-            FinanceDebt.objects.create(user=user, date=date(2026, 11, 18), creditor=f"债主 {amount}", amount=amount)
-        self.client.force_login(user)
-        response = self.client.get(reverse("finance_records"))
-        self.assertEqual(response.context["assets_total"], 105199)
-        self.assertEqual(response.context["debt_total"], 232405)
-        self.assertEqual(response.context["net_worth"], -127206)
-        current = response.context["networth_records"][0]
-        self.assertEqual(current["date"], date(2026, 11, 18))
-        self.assertEqual(current["funds"], 105199)
-        self.assertEqual(current["debts"], 232405)
-        self.assertEqual(current["net_worth"], -127206)
-        self.assertContains(response, "最新数据自动计算")
-        self.assertEqual(FinanceNetWorth.objects.filter(user=user).count(), 1)
-
-    def test_health_overview_rings_use_meal_and_training_rules(self):
-        user = User.objects.create_user(username="healthrings", password="S3cure-pass-123")
-        self.client.force_login(user)
-        response = self.client.get(reverse("exercise_health"))
-        self.assertEqual(response.context["meal_ring_percent"], 0)
-        self.assertEqual(response.context["training_ring_percent"], 0)
-        self.assertContains(response, 'style="--ring-progress:0%"')
-
-        today = timezone.localdate()
-        for number in range(1, 6):
-            MealEntry.objects.create(user=user, date=today, meal_number=number, food=f"餐{number}")
-        ExerciseLog.objects.create(user=user, date=today, notes="训练一次")
-        response = self.client.get(reverse("exercise_health"))
-        self.assertEqual(response.context["meal_total"], 5)
-        self.assertEqual(response.context["meal_ring_percent"], 100)
-        self.assertEqual(response.context["training_total"], 1)
-        self.assertEqual(response.context["training_ring_percent"], 100)
-
-    def test_daily_meal_slots_save_time_add_extra_meals_and_remain_user_scoped(self):
-        user = User.objects.create_user(username="healthmeals", password="S3cure-pass-123")
-        other = User.objects.create_user(username="healthmealsother", password="S3cure-pass-456")
-        today = timezone.localdate()
-        foreign_meal = MealEntry.objects.create(user=other, date=today, meal_number=1, meal_time=time(7, 0), food="私密早餐")
-        self.client.force_login(user)
-        page = self.client.get(reverse("exercise_health"))
-        self.assertEqual(len(page.context["meal_rows"]), 0)
-        self.assertNotContains(page, 'class="meal-entry"')
-        added = self.client.post(reverse("exercise_health"), {"action": "add_meal", "meal_count": "0"})
-        self.assertIn("meal_count=1", added.url)
-        self.assertEqual(len(self.client.get(added.url).context["meal_rows"]), 1)
-        self.assertNotContains(page, "私密早餐")
-
-        url = reverse("exercise_health")
-        response = self.client.post(url, {"action": "save_meal", "meal_number": "1", "meal_count": "3", "meal_time": "08:10", "food": "燕麦和鸡蛋"})
-        self.assertEqual(response.status_code, 302)
-        entry = MealEntry.objects.get(user=user, date=today, meal_number=1)
-        self.assertEqual(entry.meal_time, time(8, 10))
-        self.assertEqual(entry.food, "燕麦和鸡蛋")
-        self.client.post(url, {"action": "save_meal", "meal_number": "1", "meal_count": "3", "meal_time": "08:30", "food": "牛奶和面包"})
-        self.assertEqual(MealEntry.objects.filter(user=user, date=today, meal_number=1).count(), 1)
-        entry.refresh_from_db()
-        self.assertEqual(entry.meal_time, time(8, 30))
-        self.assertEqual(entry.food, "牛奶和面包")
-
-        response = self.client.post(url, {"action": "add_meal", "meal_count": "1"})
-        self.assertIn("meal_count=2", response.url)
-        page = self.client.get(response.url)
-        self.assertEqual(len(page.context["meal_rows"]), 2)
-        self.assertContains(page, "第2餐")
-        response = self.client.post(response.url.split("#")[0], {"action": "add_meal", "meal_count": "2"})
-        self.assertIn("meal_count=3", response.url)
-        self.client.post(response.url.split("#")[0], {"action": "save_meal", "meal_number": "3", "meal_count": "3", "meal_time": "19:00", "food": "米饭和蔬菜"})
-        self.assertTrue(MealEntry.objects.filter(user=user, date=today, meal_number=3, meal_time=time(19), food="米饭和蔬菜").exists())
-        self.assertContains(page, "现在")
-        self.assertTrue(MealEntry.objects.filter(pk=foreign_meal.pk, user=other).exists())
-
-        response = self.client.post(url, {"action": "delete_meal", "date": today.isoformat(), "meal_number": "1", "meal_count": "3"})
-        self.assertIn("meal_count=2", response.url)
-        shifted = MealEntry.objects.get(user=user, date=today, meal_number=2)
-        self.assertEqual(shifted.food, "米饭和蔬菜")
-
-    def test_health_exercise_categories_are_custom_and_daily_logs_are_private(self):
-        user = User.objects.create_user(username="healthworkout", password="S3cure-pass-123")
-        other = User.objects.create_user(username="healthworkoutother", password="S3cure-pass-456")
-        today = timezone.localdate()
-        foreign_category = ExerciseCategory.objects.create(user=other, kind=ExerciseCategory.Kind.AEROBIC, name="私人项目")
-        self.client.force_login(user)
-        page = self.client.get(reverse("exercise_health"))
-        self.assertEqual(page.context["aerobic_categories"].count(), 0)
-        self.assertEqual(page.context["anaerobic_categories"].count(), 0)
-        self.assertEqual(len(page.context["meal_rows"]), 0)
-        self.assertIn(("aerobic", "有氧"), page.context["exercise_form"].fields["kind"].choices)
-        self.assertNotContains(page, "私人项目")
-
-        self.client.post(reverse("exercise_health"), {"action": "add_category", "kind": "aerobic", "name": "自行车"})
-        self.client.post(reverse("exercise_health"), {"action": "add_category", "kind": "anaerobic", "name": "杠铃"})
-        aerobic = ExerciseCategory.objects.get(user=user, kind=ExerciseCategory.Kind.AEROBIC, name="自行车")
-        anaerobic = ExerciseCategory.objects.get(user=user, kind=ExerciseCategory.Kind.ANAEROBIC, name="杠铃")
-        self.client.post(reverse("exercise_health"), {"action": "add_exercise", "kind": "aerobic", "category": str(aerobic.pk), "notes": "骑了30分钟自行车"})
-        log = ExerciseLog.objects.get(user=user, date=today, category=aerobic)
-        self.assertEqual(log.notes, "骑了30分钟自行车")
-        response = self.client.get(reverse("exercise_health"))
-        self.assertContains(response, "有氧")
-        self.assertContains(response, "自行车")
-        self.assertContains(response, "骑了30分钟自行车")
-
-        self.assertContains(response, "杠铃")
-
-        response = self.client.post(reverse("exercise_health"), {"action": "add_custom_type", "name": "HIIT"})
-        self.assertIn("manage_categories=1", response.url)
-        self.assertNotIn("#", response.url)
-        custom_type = CustomExerciseType.objects.get(user=user, name="HIIT")
-        page = self.client.get(response.url)
-        self.assertContains(page, 'id="exercise-categories" open')
-        self.assertContains(page, "自定义运动大类（前往创建）")
-        self.assertContains(page, f"custom:{custom_type.pk}")
-        self.assertContains(page, "创建运动大类")
-        response = self.client.post(reverse("exercise_health"), {"action": "add_category", "kind": "custom", "custom_type": str(custom_type.pk), "name": "全身"})
-        self.assertIn("manage_categories=1", response.url)
-        self.assertNotIn("#", response.url)
-        custom = ExerciseCategory.objects.get(user=user, kind=ExerciseCategory.Kind.CUSTOM, custom_type=custom_type, name="全身")
-        self.client.post(reverse("exercise_health"), {"action": "add_exercise", "kind": f"custom:{custom_type.pk}", "category": str(custom.pk), "notes": "高强度间歇训练20分钟"})
-        self.assertTrue(ExerciseLog.objects.filter(user=user, date=today, category=custom, notes="高强度间歇训练20分钟").exists())
-
-        response = self.client.post(reverse("exercise_health"), {"action": "add_exercise", "kind": "aerobic", "category": str(foreign_category.pk), "notes": "不应保存"})
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(ExerciseLog.objects.filter(user=user, notes="不应保存").exists())
-
-        response = self.client.post(reverse("exercise_health"), {"action": "add_exercise", "kind": "anaerobic", "category": str(aerobic.pk), "notes": "不匹配"})
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(ExerciseLog.objects.filter(user=user, notes="不匹配").exists())
-
-    def test_exercise_calendar_marks_recorded_days_and_opens_daily_details(self):
-        user = User.objects.create_user(username="exercisehistory", password="S3cure-pass-123")
-        other = User.objects.create_user(username="exercisehistoryother", password="S3cure-pass-456")
-        for day, note in ((5, "跑步 20 分钟"), (5, "拉伸 10 分钟"), (17, "骑车 30 分钟")):
-            ExerciseLog.objects.create(user=user, date=date(2026, 11, day), category_name_snapshot="运动", notes=note)
-        ExerciseLog.objects.create(user=other, date=date(2026, 11, 18), category_name_snapshot="私人运动", notes="私人记录")
-        self.client.force_login(user)
-        url = reverse("exercise_health")
-        response = self.client.get(url, {"date": "2026-11-17"})
-        self.assertEqual(response.context["exercise_month_days"], 2)
-        self.assertEqual(response.context["exercise_month_sessions"], 3)
-        self.assertContains(response, "2026年11月5日，2条运动记录")
-        self.assertContains(response, "骑车 30 分钟")
-        self.assertNotContains(response, "私人记录")
-        older = self.client.get(url, {"date": "2026-11-05"})
-        self.assertContains(older, "跑步 20 分钟")
-        self.assertContains(older, "拉伸 10 分钟")
-        december = self.client.get(url, {"date": "2026-11-05", "exercise_month": "2026-12"})
-        self.assertEqual(december.context["exercise_month_sessions"], 0)
-        self.assertEqual(december.context["selected_day"], date(2026, 11, 5))
-
-    def test_health_categories_can_be_deleted_while_historical_logs_are_kept(self):
-        user = User.objects.create_user(username="healthdelete", password="S3cure-pass-123")
-        other = User.objects.create_user(username="healthdeleteother", password="S3cure-pass-456")
-        self.client.force_login(user)
-        self.client.post(reverse("exercise_health"), {"action": "add_category", "kind": "aerobic", "name": "跑步"})
-        aerobic_category = ExerciseCategory.objects.get(user=user, kind=ExerciseCategory.Kind.AEROBIC, name="跑步")
-        aerobic_log = ExerciseLog.objects.create(user=user, date=timezone.localdate(), category=aerobic_category, notes="慢跑5公里")
-        self.client.post(reverse("exercise_health"), {"action": "add_custom_type", "name": "HIIT"})
-        custom_type = CustomExerciseType.objects.get(user=user, name="HIIT")
-        self.client.post(reverse("exercise_health"), {"action": "add_category", "kind": "custom", "custom_type": str(custom_type.pk), "name": "全身"})
-        custom_category = ExerciseCategory.objects.get(user=user, custom_type=custom_type, name="全身")
-        custom_log = ExerciseLog.objects.create(user=user, date=timezone.localdate(), category=custom_category, notes="间歇训练")
-
-        response = self.client.post(reverse("exercise_health"), {"action": "delete_category", "category_id": aerobic_category.pk})
-        self.assertIn("manage_categories=1", response.url)
-        aerobic_log.refresh_from_db()
-        self.assertIsNone(aerobic_log.category_id)
-        self.assertEqual(aerobic_log.category_name_snapshot, "跑步")
-        self.assertEqual(aerobic_log.category_type_snapshot, "有氧")
-
-        response = self.client.post(reverse("exercise_health"), {"action": "delete_custom_type", "custom_type_id": custom_type.pk})
-        self.assertIn("manage_categories=1", response.url)
-        custom_log.refresh_from_db()
-        self.assertIsNone(custom_log.category_id)
-        self.assertEqual(custom_log.category_name_snapshot, "全身")
-        self.assertEqual(custom_log.category_type_snapshot, "HIIT")
-        self.assertFalse(CustomExerciseType.objects.filter(pk=custom_type.pk).exists())
-        self.assertFalse(ExerciseCategory.objects.filter(pk=custom_category.pk).exists())
-
-        foreign_type = CustomExerciseType.objects.create(user=other, name="Foreign")
-        response = self.client.post(reverse("exercise_health"), {"action": "delete_custom_type", "custom_type_id": foreign_type.pk})
-        self.assertEqual(response.status_code, 404)
 
     def test_week_page_queries_past_completed_plans_and_future_tasks(self):
         user = User.objects.create_user(username="weekquery", password="S3cure-pass-123")
@@ -844,7 +560,7 @@ class LifeOSWorkflowTests(TestCase):
         self.assertEqual(setting.dashboard_order.split(",")[:2], ["time_planning", "stats"])
         self.assertEqual(setting.dashboard_visible, "weekly,tasks")
         home = self.client.get(reverse("today"))
-        self.assertContains(home, 'data-dashboard-order="time_planning,stats,weekly,priority,tasks,upcoming_tasks,projects,fat_loss,habits,reminders,blackboard"')
+        self.assertContains(home, 'data-dashboard-order="time_planning,stats,weekly,priority,tasks,upcoming_tasks,projects,habits,reminders,blackboard"')
         self.assertContains(home, 'data-dashboard-visible="weekly,tasks"')
         settings = self.client.get(reverse("settings"))
         self.assertContains(settings, 'data-sortable-list="navigation_order"')
@@ -1473,3 +1189,147 @@ class LifeOSWorkflowTests(TestCase):
         week = self.client.get(reverse("week"))
         self.assertNotContains(week, 'class="check checked"')
         self.assertNotContains(week, 'class="week-home-name strike"')
+
+
+class HabitLogMemoSafetyTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="memo-safety-owner")
+        self.other = User.objects.create_user(username="memo-safety-other")
+        self.client.force_login(self.user)
+        self.day = timezone.localdate()
+
+    def _post_notes(self, habit, payload, ajax):
+        headers = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest"} if ajax else {}
+        return self.client.post(reverse("habit_daily_note", args=[habit.pk]), payload, **headers)
+
+    def _assert_saved(self, response, ajax):
+        self.assertEqual(response.status_code, 200 if ajax else 302)
+        if ajax:
+            self.assertTrue(response.json()["ok"])
+        else:
+            self.assertEqual(response.url, reverse("today"))
+
+    def test_clear_notes_preserves_legacy_note_for_both_transports(self):
+        for completed in (False, True):
+            for ajax in (False, True):
+                with self.subTest(completed=completed, ajax=ajax):
+                    habit = Habit.objects.create(user=self.user, name=f"legacy-{completed}-{ajax}")
+                    log = HabitLog.objects.create(user=self.user, habit=habit, date=self.day, completed=completed, note="legacy memo", notes="current memo")
+                    original_id = log.pk
+                    for _ in range(2):
+                        self._assert_saved(self._post_notes(habit, {"notes": ""}, ajax), ajax)
+                        self.assertTrue(HabitLog.objects.filter(pk=original_id).exists())
+                        log.refresh_from_db()
+                        self.assertEqual((log.pk, log.note, log.notes, log.completed), (original_id, "legacy memo", "", completed))
+
+    def test_clear_notes_without_legacy_note_respects_completion(self):
+        for completed in (False, True):
+            for ajax in (False, True):
+                for initial in ("current memo", ""):
+                    with self.subTest(completed=completed, ajax=ajax, initial=initial):
+                        habit = Habit.objects.create(user=self.user, name=f"empty-{completed}-{ajax}-{bool(initial)}")
+                        log = HabitLog.objects.create(user=self.user, habit=habit, date=self.day, completed=completed, note="", notes=initial)
+                        self._assert_saved(self._post_notes(habit, {"notes": ""}, ajax), ajax)
+                        self.assertEqual(HabitLog.objects.filter(pk=log.pk).exists(), completed)
+                        if completed:
+                            log.refresh_from_db()
+                            self.assertEqual((log.note, log.notes, log.completed), ("", "", True))
+
+    def test_clear_notes_preserves_whitespace_only_legacy_note(self):
+        for ajax in (False, True):
+            with self.subTest(ajax=ajax):
+                habit = Habit.objects.create(user=self.user, name=f"whitespace-{ajax}")
+                log = HabitLog.objects.create(user=self.user, habit=habit, date=self.day, completed=False, note=" \t ", notes="current memo")
+                self._assert_saved(self._post_notes(habit, {"notes": "   "}, ajax), ajax)
+                self.assertTrue(HabitLog.objects.filter(pk=log.pk).exists())
+                log.refresh_from_db()
+                self.assertEqual((log.note, log.notes, log.completed), (" \t ", "", False))
+
+    def test_missing_notes_rejects_post_without_changing_any_log_fields(self):
+        for completed in (False, True):
+            for ajax in (False, True):
+                for note in ("legacy memo", ""):
+                    with self.subTest(completed=completed, ajax=ajax, note=note):
+                        habit = Habit.objects.create(user=self.user, name=f"missing-{completed}-{ajax}-{bool(note)}")
+                        log = HabitLog.objects.create(user=self.user, habit=habit, date=self.day, completed=completed, note=note, notes="keep this memo")
+                        before = HabitLog.objects.filter(pk=log.pk).values().get()
+                        response = self._post_notes(habit, {}, ajax)
+                        self.assertEqual(response.status_code, 400)
+                        self.assertEqual(HabitLog.objects.filter(pk=log.pk).values().get(), before)
+
+    def test_missing_notes_does_not_create_log(self):
+        for ajax in (False, True):
+            with self.subTest(ajax=ajax):
+                habit = Habit.objects.create(user=self.user, name=f"missing-new-{ajax}")
+                response = self._post_notes(habit, {}, ajax)
+                self.assertEqual(response.status_code, 400)
+                self.assertFalse(HabitLog.objects.filter(habit=habit).exists())
+                self._assert_saved(self._post_notes(habit, {"notes": ""}, ajax), ajax)
+                self.assertFalse(HabitLog.objects.filter(habit=habit).exists())
+
+    def test_nonempty_notes_update_preserves_legacy_note(self):
+        for ajax in (False, True):
+            with self.subTest(ajax=ajax):
+                habit = Habit.objects.create(user=self.user, name=f"update-{ajax}")
+                log = HabitLog.objects.create(user=self.user, habit=habit, date=self.day, completed=False, note="legacy memo", notes="old current memo")
+                self._assert_saved(self._post_notes(habit, {"notes": "  new current memo  "}, ajax), ajax)
+                log.refresh_from_db()
+                self.assertEqual((log.note, log.notes, log.completed), ("legacy memo", "new current memo", False))
+
+    def test_cancel_checkin_then_clear_notes_preserves_legacy_note(self):
+        for ajax in (False, True):
+            with self.subTest(ajax=ajax):
+                habit = Habit.objects.create(user=self.user, name=f"uncheck-{ajax}")
+                log = HabitLog.objects.create(user=self.user, habit=habit, date=self.day, completed=True, note="legacy memo", notes="current memo")
+                response = self.client.post(reverse("habit_log", args=[habit.pk]), {"date": self.day.isoformat()}, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+                self.assertEqual(response.status_code, 200)
+                log.refresh_from_db()
+                self.assertEqual((log.completed, log.note, log.notes), (False, "legacy memo", "current memo"))
+                self._assert_saved(self._post_notes(habit, {"notes": ""}, ajax), ajax)
+                self.assertTrue(HabitLog.objects.filter(pk=log.pk).exists())
+                log.refresh_from_db()
+                self.assertEqual((log.completed, log.note, log.notes), (False, "legacy memo", ""))
+
+    def test_note_safety_preserves_other_user_and_previous_date(self):
+        habit = Habit.objects.create(user=self.user, name="date isolation")
+        other_habit = Habit.objects.create(user=self.other, name="owner isolation")
+        prior = HabitLog.objects.create(user=self.user, habit=habit, date=self.day - timedelta(days=1), completed=False, note="prior legacy", notes="prior current")
+        other_log = HabitLog.objects.create(user=self.other, habit=other_habit, date=self.day, completed=False, note="other legacy", notes="other current")
+        prior_before = HabitLog.objects.filter(pk=prior.pk).values().get()
+        other_before = HabitLog.objects.filter(pk=other_log.pk).values().get()
+        for ajax in (False, True):
+            with self.subTest(ajax=ajax):
+                response = self._post_notes(other_habit, {"notes": ""}, ajax)
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(HabitLog.objects.filter(pk=other_log.pk).values().get(), other_before)
+                self._assert_saved(self._post_notes(habit, {"notes": "today only", "date": prior.date.isoformat()}, ajax), ajax)
+                self.assertEqual(HabitLog.objects.filter(pk=prior.pk).values().get(), prior_before)
+
+    def test_note_requires_login_and_csrf(self):
+        habit = Habit.objects.create(user=self.user, name="authentication")
+        log = HabitLog.objects.create(user=self.user, habit=habit, date=self.day, completed=False, note="legacy memo", notes="current memo")
+        before = HabitLog.objects.filter(pk=log.pk).values().get()
+        anonymous = Client()
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.user)
+        for ajax in (False, True):
+            with self.subTest(ajax=ajax):
+                headers = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest"} if ajax else {}
+                url = reverse("habit_daily_note", args=[habit.pk])
+                response = anonymous.post(url, {"notes": ""}, **headers)
+                self.assertEqual(response.status_code, 302)
+                self.assertIn(reverse("login"), response.url)
+                self.assertEqual(csrf_client.post(url, {"notes": ""}, **headers).status_code, 403)
+                self.assertEqual(HabitLog.objects.filter(pk=log.pk).values().get(), before)
+
+    def test_notes_remain_visible_in_dashboard_habits_and_review_suggestions(self):
+        habit = Habit.objects.create(user=self.user, name="visible habit")
+        log = HabitLog.objects.create(user=self.user, habit=habit, date=self.day, completed=True, note="retained legacy memo", notes="old current memo")
+        self._assert_saved(self._post_notes(habit, {"notes": "visible current memo"}, True), True)
+        log.refresh_from_db()
+        self.assertEqual((log.note, log.notes, log.completed), ("retained legacy memo", "visible current memo", True))
+        self.assertContains(self.client.get(reverse("today")), "visible current memo")
+        self.assertContains(self.client.get(reverse("habits")), "visible current memo")
+        self.assertContains(self.client.get(reverse("daily_review"), {"date": self.day.isoformat()}), "visible current memo")
+        week = self.day - timedelta(days=self.day.weekday())
+        self.assertContains(self.client.get(reverse("weekly_review"), {"week": week.isoformat()}), "visible current memo")

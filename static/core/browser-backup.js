@@ -11,11 +11,9 @@
   let panel, status, busy = false, timer, profile, tabId;
   function allowed(key, session = false) {
     if (app === 'bblife') {
-      if (session) return key === `bb-life.notes-draft.${account}`;
+      if (session) return false;
       return key === `bblife:blackboard-draft:${account}` ||
-        key === `bb-smoking.v1.user.${account}` ||
-        ['.pending', '.browser-backup', '.conflict-backup'].some(s => key === `bb-smoking.v1.user.${account}${s}`) ||
-        /^(bblife:blackboard-size:v[12]|bblife:review-height:.*|xiaobei-history)$/.test(key);
+        /^(bblife:blackboard-size:v[12]|bblife:review-height:(daily-(completed|problem|next_step)|weekly-(wins|habit_summary|project_progress|reflection|next_week)))$/.test(key);
     }
     return !session && /^(vr-ai-threads|vr-ai-chat:.+|vr-ai-epoch:.+|vr-ai-console-h|bb-news-ai-search-tabs:v1|bb-news-ai-search-active|vr\.portfolio\.cost_method|vr-holdings-order|vr-privacy|vr\.portfolio\.xray\.thresholds|bb-global-market-config:v1|vr-radar-title-translations-v1)$/.test(key);
   }
@@ -97,6 +95,14 @@
           Object.entries(entries).some(([key, value]) => !allowed(key, session) || typeof value !== 'string')) {
         throw new Error('备份含不支持的浏览器键或凭据键');
       }
+    }
+    if (app === 'bblife') {
+      let origin;
+      try { origin = new URL(snapshot.origin); } catch (_) { throw new Error('备份来源不正确'); }
+      if (typeof snapshot.origin !== 'string' || snapshot.origin.length > 256 ||
+          !['http:', 'https:'].includes(origin.protocol) || origin.origin !== snapshot.origin ||
+          typeof snapshot.capturedAt !== 'string' || !/(Z|[+-]\d{2}:\d{2})$/.test(snapshot.capturedAt) ||
+          !Number.isFinite(Date.parse(snapshot.capturedAt))) throw new Error('备份来源或时间不正确');
     }
     if (app === 'bbtrading' && (!snapshot.indexedDB || typeof snapshot.indexedDB.present !== 'boolean' || !Array.isArray(snapshot.indexedDB.decisions) ||
         snapshot.indexedDB.decisions.some(d => !d || typeof d !== 'object' || typeof d.id !== 'string' || !d.id ||

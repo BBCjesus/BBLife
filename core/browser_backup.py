@@ -4,7 +4,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import re
 import tempfile
 
 from django.conf import settings
@@ -12,36 +11,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 
-MAX_BYTES = 64 * 1024 * 1024
-UUID = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}', re.I)
-
-def allowed(key, account, session=False):
-    if session:
-        return key == f'bb-life.notes-draft.{account}'
-    smoking = f'bb-smoking.v1.user.{account}'
-    return key == f'bblife:blackboard-draft:{account}' or key in {
-        smoking, smoking + '.pending', smoking + '.browser-backup', smoking + '.conflict-backup',
-    } or re.fullmatch(r'bblife:blackboard-size:v[12]|bblife:review-height:.*|xiaobei-history', key) is not None
-
-def validate(snapshot, account):
-    if not isinstance(snapshot, dict) or snapshot.get('format') != 'legion-browser-backup' or snapshot.get('version') != 1:
-        raise ValueError('format')
-    if snapshot.get('app') != 'bblife' or snapshot.get('account') != str(account):
-        raise ValueError('account')
-    for key in ('profile', 'tab'):
-        if not isinstance(snapshot.get(key), str) or not UUID.fullmatch(snapshot[key]):
-            raise ValueError('identity')
-    if not isinstance(snapshot.get('origin'), str) or len(snapshot['origin']) > 256:
-        raise ValueError('origin')
-    stamp = datetime.fromisoformat(snapshot['capturedAt'].replace('Z', '+00:00'))
-    if stamp.tzinfo is None:
-        raise ValueError('timestamp')
-    for key, session in (('localStorage', False), ('sessionStorage', True)):
-        entries = snapshot.get(key)
-        if not isinstance(entries, dict) or any(not isinstance(v, str) or not allowed(k, str(account), session) for k, v in entries.items()):
-            raise ValueError('storage keys')
-    if snapshot.get('indexedDB') is not None:
-        raise ValueError('unsupported database')
+from .browser_backup_format import MAX_BYTES, allowed, validate
 
 @login_required
 @require_POST

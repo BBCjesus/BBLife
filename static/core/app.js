@@ -430,10 +430,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     textarea.hidden = true;
     editor.hidden = false;
-    if (!editor.closest(".fat-loss-diet-columns")) initReviewResize(editor, textarea.dataset.reviewSize);
+    initReviewResize(editor, textarea.dataset.reviewSize);
   });
-  const dietColumns = document.querySelector(".fat-loss-diet-columns");
-  if (dietColumns) initReviewResize(dietColumns.querySelector("[data-review-editor]"), "fat-loss-diet-columns", dietColumns);
   highlightReviewSearch();
 });
 
@@ -759,47 +757,6 @@ document.addEventListener("submit", async (event) => {
   });
 })();
 
-const syncExerciseCategories = (scope = document) => {
-  const kindFields = scope.matches?.('[data-exercise-kind]')
-    ? [scope]
-    : [...scope.querySelectorAll('[data-exercise-kind]')];
-  for (const kindField of kindFields) {
-  const form = kindField.closest('form');
-  const category = form?.querySelector('[data-exercise-category]');
-  if (!category) continue;
-  const kind = kindField.value;
-  const [selectedKind, customTypeId] = kind.startsWith('custom:') ? ['custom', kind.split(':')[1]] : [kind, ''];
-  const current = category.value;
-  let keptCurrent = false;
-  for (const option of category.options) {
-    const visible = !option.dataset.kind || (
-      selectedKind === 'custom'
-        ? option.dataset.kind === 'custom' && option.dataset.customType === customTypeId
-        : option.dataset.kind === selectedKind
-    );
-    option.hidden = !visible;
-    option.disabled = !visible;
-    if (option.value === current && visible) keptCurrent = true;
-  }
-  if (!keptCurrent) category.value = '';
-  }
-};
-document.addEventListener('change', (event) => {
-  if (!event.target.matches('[data-exercise-kind]')) return;
-  if (event.target.value === 'create_custom') {
-    const manager = document.getElementById('exercise-categories');
-    const nameInput = manager?.querySelector('.custom-type-create input[name="name"]');
-    if (manager) {
-      manager.open = true;
-      manager.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-    window.setTimeout(() => nameInput?.focus(), 250);
-    event.target.value = 'aerobic';
-  }
-  syncExerciseCategories(event.target);
-});
-syncExerciseCategories();
-
 document.addEventListener("submit", async (event) => {
   const form = event.target.closest("[data-time-block-quick-edit]");
   if (!form || !window.fetch) return;
@@ -837,47 +794,29 @@ document.addEventListener("submit", async (event) => {
   }
 });
 
-const healthCategoryScrollKey = 'bblife-health-category-scroll';
-const healthUrl = new URL(window.location.href);
-if (healthUrl.searchParams.has('manage_categories')) {
-  healthUrl.searchParams.delete('manage_categories');
-  window.history.replaceState({}, '', healthUrl);
-}
-document.addEventListener('submit', (event) => {
-  if (!event.target.closest('.exercise-category-manager form')) return;
-  window.sessionStorage.setItem(healthCategoryScrollKey, String(window.scrollY));
-});
-const savedHealthCategoryScroll = window.sessionStorage.getItem(healthCategoryScrollKey);
-if (savedHealthCategoryScroll !== null) {
-  window.history.scrollRestoration = 'manual';
-  window.sessionStorage.removeItem(healthCategoryScrollKey);
-  window.requestAnimationFrame(() => window.scrollTo(0, Number(savedHealthCategoryScroll) || 0));
-}
-
 function syncReviewEditor(editor, textarea) {
   textarea.value = editor.dataset.richPrefix + editor.innerHTML;
 }
 
-function initReviewResize(editor, sizeKey, group = null) {
-  const editors = group ? Array.from(group.querySelectorAll("[data-review-editor]")) : [editor];
+function initReviewResize(editor, sizeKey) {
   const key = `bblife:review-height:${sizeKey}`;
   try {
     const savedHeight = Number(window.localStorage.getItem(key));
     if (Number.isFinite(savedHeight) && savedHeight >= 150) {
-      editors.forEach((item) => { item.style.height = `${savedHeight}px`; });
+      editor.style.height = `${savedHeight}px`;
     }
   } catch (_) {}
 
   const wrapper = document.createElement("div");
   wrapper.className = "review-resize-wrap";
-  const target = group || editor;
+  const target = editor;
   target.parentNode.insertBefore(wrapper, target);
   wrapper.appendChild(target);
 
   const handle = document.createElement("button");
   handle.type = "button";
   handle.className = "review-resize-handle";
-  handle.title = group ? "拖动同时调整四栏高度" : "拖动调整文本框高度";
+  handle.title = "拖动调整文本框高度";
   handle.setAttribute("aria-label", handle.title);
   wrapper.appendChild(handle);
 
@@ -887,89 +826,21 @@ function initReviewResize(editor, sizeKey, group = null) {
   handle.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     startY = event.clientY;
-    startHeight = (group ? editor : wrapper).getBoundingClientRect().height;
+    startHeight = wrapper.getBoundingClientRect().height;
     resizing = true;
     handle.setPointerCapture(event.pointerId);
   });
   handle.addEventListener("pointermove", (event) => {
     if (!resizing) return;
     const nextHeight = Math.max(150, startHeight + event.clientY - startY);
-    editors.forEach((item) => { item.style.height = `${nextHeight}px`; });
+    editor.style.height = `${nextHeight}px`;
   });
   const finishResize = () => {
     if (!resizing) return;
     resizing = false;
-    const height = Math.round((group ? editor : wrapper).getBoundingClientRect().height);
+    const height = Math.round(wrapper.getBoundingClientRect().height);
     try { window.localStorage.setItem(key, String(height)); } catch (_) {}
   };
   handle.addEventListener("pointerup", finishResize);
   handle.addEventListener("pointercancel", finishResize);
-}
-
-
-// Save after two idle seconds; keep edits made during a pending request queued.
-{
-  const form = document.getElementById("fat-loss-week-form");
-  const button = document.querySelector('button[form="fat-loss-week-form"]');
-  if (form && button) {
-    let timer, saving = false, revision = 0, changedAt = 0;
-    const schedule = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => save(false), Math.max(0, 2000 - (Date.now() - changedAt)));
-    };
-    const save = async (manual) => {
-      clearTimeout(timer);
-      if (saving) return;
-      if (!form.checkValidity()) {
-        button.textContent = "请检查输入";
-        if (manual) form.reportValidity();
-        return;
-      }
-      saving = true;
-      const sentRevision = revision;
-      button.style.minWidth = `${button.getBoundingClientRect().width}px`;
-      button.disabled = true;
-      button.textContent = "保存中…";
-      try {
-        const response = await fetch(form.getAttribute("action"), {
-          method: "POST", body: new FormData(form),
-          headers: { "X-Requested-With": "XMLHttpRequest" },
-        });
-        if (response.redirected && new URL(response.url).pathname.includes("/accounts/login/")) {
-          throw new Error("登录已失效，请在新标签页重新登录后重试；当前填写内容仍保留。");
-        }
-        if (!response.headers.get("content-type")?.includes("application/json")) {
-          throw new Error(response.status === 403 ? "页面验证已失效，请先复制未保存内容，刷新页面后重试。" : `保存失败（${response.status}），请重试。`);
-        }
-        const data = await response.json();
-        if (!response.ok || !data.ok) throw new Error(Object.values(data.errors || {}).flat().join("\n") || "保存失败，请重试。");
-        document.querySelectorAll("[data-fat-loss-target]").forEach((item) => { item.textContent = data[item.dataset.fatLossTarget]; });
-        button.textContent = sentRevision === revision ? "已保存 ✓" : "等待保存…";
-        button.title = "";
-      } catch (error) {
-        button.textContent = "保存失败，重试";
-        button.title = error.message || "保存失败，请重试。";
-        if (manual) alert(button.title);
-      } finally {
-        saving = false;
-        button.disabled = false;
-        if (revision !== sentRevision) schedule();
-      }
-    };
-    form.addEventListener("input", () => {
-      revision++;
-      changedAt = Date.now();
-      if (!saving) button.textContent = "等待保存…";
-      schedule();
-    });
-    form.addEventListener("submit", (event) => { event.preventDefault(); save(true); });
-  }
-}
-
-{
-  const form = document.getElementById("fat-loss-week-form");
-  const dietField = form?.querySelector(".fat-loss-plan-diet_plan");
-  dietField?.addEventListener("focusout", (event) => {
-    if (event.target.matches("[data-review-editor]")) form.dispatchEvent(new Event("input", { bubbles: true }));
-  });
 }

@@ -2,20 +2,19 @@ import calendar
 import json
 import re
 from uuid import uuid4
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.db.models import Case, Count, F, IntegerField, Max, Q, Value, When
-from django.db import IntegrityError, transaction
+from django.db.models import Case, Count, F, IntegerField, Q, Value, When
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from .forms import TaskForm, ProjectForm, HabitForm, HabitCreateForm, DailyReviewForm, WeeklyReviewForm, WeeklyFocusTaskForm, DomainForm, TimeBlockForm, CalendarEventForm, MealEntryForm, CustomExerciseTypeForm, ExerciseCategoryForm, ExerciseLogForm, FinanceBalanceForm, FinanceDebtForm, FinanceIncomeForm, FinanceExpenseForm, FinanceNetWorthForm
-from .models import FatLossPlan, Task, Project, Habit, HabitLog, DailyReview, WeeklyReview, WeeklyFocusTask, Domain, TimeBlock, WeeklyFreeDay, UserSetting, BlackboardNote, CalendarEvent, MealEntry, CustomExerciseType, ExerciseCategory, ExerciseLog, FinanceBalanceSnapshot, FinanceDebt, FinanceIncome, FinanceMonthlyExpense, FinanceNetWorth, SmokingRoomState
+from .forms import TaskForm, ProjectForm, HabitForm, HabitCreateForm, DailyReviewForm, WeeklyReviewForm, WeeklyFocusTaskForm, DomainForm, TimeBlockForm, CalendarEventForm
+from .models import Task, Project, Habit, HabitLog, DailyReview, WeeklyReview, WeeklyFocusTask, Domain, TimeBlock, WeeklyFreeDay, UserSetting, BlackboardNote, CalendarEvent
 from .rich_text import review_rich_html, rich_text_to_plain, sanitize_rich_text
 from .review_calendar import review_calendar
 from .ui import DASHBOARD_ITEMS, NAV_ITEMS, normalize_order, normalize_selection, visible_ids
@@ -147,16 +146,6 @@ def today(request):
         setting = None
     dashboard_order = normalize_order(setting.dashboard_order if setting else "", DASHBOARD_ITEMS)
     dashboard_visible = visible_ids(setting.dashboard_visible if setting else "all", DASHBOARD_ITEMS)
-    if setting and "fat_loss" not in setting.dashboard_order.split(",") and "fat_loss" not in dashboard_visible:
-        dashboard_visible.append("fat_loss")
-    fat_loss_plan = FatLossPlan.objects.filter(user=request.user).first()
-    fat_loss_summary = None
-    if fat_loss_plan:
-        plan_end = fat_loss_plan.start_date + timedelta(days=99)
-        fat_loss_summary = {"plan": fat_loss_plan, "end": plan_end,
-            "day": max(0, min(100, (current - fat_loss_plan.start_date).days + 1)),
-            "remaining": max(0, (plan_end - current).days),
-            "progress": max(0, min(100, (current - fat_loss_plan.start_date).days + 1))}
     dashboard_widths = normalize_dashboard_widths(setting.dashboard_widths if setting else "")
     ongoing_projects = Project.objects.filter(user=request.user, status=Project.Status.DOING).annotate(
         priority_rank=Case(
@@ -170,7 +159,7 @@ def today(request):
         task_count=Count("tasks", distinct=True),
         done_task_count=Count("tasks", filter=Q(tasks__status=Task.Status.DONE), distinct=True),
         weekly_plan_count=Count("weekly_plans", distinct=True),
-    ).order_by("priority_rank", "-created_at")[:4]
+    ).order_by("priority_rank", "-created_at", "-pk")[:4]
     active_tasks = Task.objects.filter(user=request.user, status=Task.Status.DOING)
     upcoming_tasks = list(active_tasks.filter(start_time__date__gt=current).order_by("start_time", "-priority", "created_at")[:5])
     upcoming_tasks.extend(active_tasks.filter(start_time__isnull=True).order_by("-created_at", "-pk")[:5])
@@ -198,7 +187,7 @@ def today(request):
         days_until = (event.event_date - current).days
         due_label = f"逾期 {abs(days_until)} 天" if days_until < 0 else "今天到期" if days_until == 0 else "明天到期" if days_until == 1 else f"{days_until} 天后到期"
         upcoming_reminders.append({"event": event, "due_label": due_label})
-    return render(request, "core/today.html", {"fat_loss_summary": fat_loss_summary, "today": current, "tasks": tasks, "habits": habits, "habit_logs": habit_logs, "habit_rows": habit_rows, "habit_done_count": sum(log.completed for log in habit_logs.values() if log), "review": review, "blocks": blocks, "is_free_day": is_free_day, "free_day_note": free_day.note if free_day else "", "blackboard": blackboard, "blackboard_editor_content": _safe_blackboard_content(blackboard.content) if blackboard else "", "upcoming_reminders": upcoming_reminders, "reminder_count": reminder_count, "reminder_days": reminder_days, "done_count": tasks.filter(status=Task.Status.DONE).count(), "task_count": tasks.count(), "top_tasks": tasks.filter(priority=Task.Priority.TOP), "week_start": start, "week_end": end, "week_review": week_review, "week_tasks": week_tasks[:5], "week_done_count": week_done_count, "week_task_count": len(week_tasks), "dashboard_order": dashboard_order, "dashboard_visible": dashboard_visible, "dashboard_widths_json": json.dumps(dashboard_widths), "ongoing_projects": ongoing_projects, "upcoming_tasks": upcoming_tasks})
+    return render(request, "core/today.html", {"today": current, "tasks": tasks, "habits": habits, "habit_logs": habit_logs, "habit_rows": habit_rows, "habit_done_count": sum(log.completed for log in habit_logs.values() if log), "review": review, "blocks": blocks, "is_free_day": is_free_day, "free_day_note": free_day.note if free_day else "", "blackboard": blackboard, "blackboard_editor_content": _safe_blackboard_content(blackboard.content) if blackboard else "", "upcoming_reminders": upcoming_reminders, "reminder_count": reminder_count, "reminder_days": reminder_days, "done_count": tasks.filter(status=Task.Status.DONE).count(), "task_count": tasks.count(), "top_tasks": tasks.filter(priority=Task.Priority.TOP), "week_start": start, "week_end": end, "week_review": week_review, "week_tasks": week_tasks[:5], "week_done_count": week_done_count, "week_task_count": len(week_tasks), "dashboard_order": dashboard_order, "dashboard_visible": dashboard_visible, "dashboard_widths_json": json.dumps(dashboard_widths), "ongoing_projects": ongoing_projects, "upcoming_tasks": upcoming_tasks})
 
 @login_required
 def blackboard_note_save(request):
@@ -656,401 +645,6 @@ def time_block_edit(request, pk):
         obj = form.save(commit=False); obj.user = request.user; obj.save(); messages.success(request, "时间安排已更新。"); return redirect("time_planning")
     return render(request, "core/form_page.html", {"form": form, "title": "编辑固定时间安排", "back_url": "time_planning", "submit_label": "保存安排"})
 
-@login_required
-def life_center(request):
-    return render(request, "core/life_center.html")
-
-@login_required
-def bb_smoking(request):
-    return render(request, "core/bb_smoking.html")
-
-def _valid_smoking_state(value):
-    if not isinstance(value, dict) or value.get("version") != 1:
-        return False
-    plan = value.get("plan")
-    finance = value.get("finance")
-    if not isinstance(plan, dict) or not isinstance(finance, dict):
-        return False
-    for key in ("wake", "sleep"):
-        clock = plan.get(key)
-        if not isinstance(clock, str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", clock):
-            return False
-    limit = plan.get("limit")
-    if type(limit) is not int or not 1 <= limit <= 40 or plan["wake"] == plan["sleep"]:
-        return False
-    if not all(isinstance(value.get(key), dict) for key in ("days", "skips", "dayRates")):
-        return False
-    if not all(isinstance(entries, list) for group in (value["days"], value["skips"]) for entries in group.values()):
-        return False
-    if not isinstance(value.get("mainHeadline"), str) or len(value["mainHeadline"]) > 40:
-        return False
-    if not isinstance(finance.get("brand"), str) or not isinstance(finance.get("item"), str):
-        return False
-    if len(finance["brand"]) > 40 or len(finance["item"]) > 40:
-        return False
-    if type(finance.get("perPack")) is not int or not 1 <= finance["perPack"] <= 100:
-        return False
-    for key, maximum in (("packPrice", 10000), ("itemPrice", 1000000)):
-        amount = finance.get(key)
-        if type(amount) not in (int, float) or not 0 <= amount <= maximum:
-            return False
-    return True
-
-
-@login_required
-def bb_smoking_state(request):
-    if request.method == "GET":
-        saved = SmokingRoomState.objects.filter(user=request.user).first()
-        return JsonResponse({"state": saved.data if saved else None, "revision": saved.revision if saved else 0})
-    if request.method != "POST":
-        return JsonResponse({"error": "method_not_allowed"}, status=405)
-    if len(request.body) > 1_000_000:
-        return JsonResponse({"error": "too_large"}, status=413)
-    try:
-        payload = json.loads(request.body)
-    except (ValueError, UnicodeDecodeError):
-        return JsonResponse({"error": "invalid_json"}, status=400)
-    if not isinstance(payload, dict) or not _valid_smoking_state(payload.get("state")):
-        return JsonResponse({"error": "invalid_state"}, status=400)
-    revision = payload.get("revision")
-    if type(revision) is not int or revision < 0:
-        return JsonResponse({"error": "invalid_revision"}, status=400)
-    state = payload["state"]
-    if revision == 0:
-        try:
-            SmokingRoomState.objects.create(user=request.user, data=state)
-            return JsonResponse({"revision": 1})
-        except IntegrityError:
-            pass
-    else:
-        changed = SmokingRoomState.objects.filter(user=request.user, revision=revision).update(
-            data=state, revision=revision + 1, updated_at=timezone.now()
-        )
-        if changed:
-            return JsonResponse({"revision": revision + 1})
-    saved = SmokingRoomState.objects.get(user=request.user)
-    return JsonResponse({"state": saved.data, "revision": saved.revision}, status=409)
-
-@login_required
-def finance_records(request):
-    configs = {
-        "balance": {"model": FinanceBalanceSnapshot, "form": FinanceBalanceForm, "title": "资金", "label": "新增资金记录", "anchor": "balances"},
-        "debt": {"model": FinanceDebt, "form": FinanceDebtForm, "title": "负债", "label": "新增负债记录", "anchor": "debts"},
-        "income": {"model": FinanceIncome, "form": FinanceIncomeForm, "title": "收入", "label": "新增收入记录", "anchor": "incomes"},
-        "expense": {"model": FinanceMonthlyExpense, "form": FinanceExpenseForm, "title": "月开销", "label": "新增月开销记录", "anchor": "expenses"},
-        "networth": {"model": FinanceNetWorth, "form": FinanceNetWorthForm, "title": "净资产", "label": "新增净资产记录", "anchor": "networth"},
-    }
-    if request.method == "POST":
-        kind = request.POST.get("kind", "")
-        config = configs.get(kind)
-        if not config:
-            return HttpResponseForbidden("无效的财务记录类型。")
-        form = config["form"](request.POST)
-        if form.is_valid():
-            item = form.save(commit=False)
-            item.user = request.user
-            item.save()
-            messages.success(request, f"{config['title']}记录已添加。")
-            return redirect(f"{reverse('finance_records')}#{config['anchor']}")
-        messages.error(request, "记录未保存，请检查填写内容。")
-        return render(request, "core/finance_records.html", _finance_context(request.user, configs, invalid_kind=kind, invalid_form=form))
-    return render(request, "core/finance_records.html", _finance_context(request.user, configs))
-
-
-def _finance_context(user, configs, invalid_kind=None, invalid_form=None):
-    records = {key: config["model"].objects.filter(user=user) for key, config in configs.items()}
-    forms = {}
-    for key, config in configs.items():
-        if key == invalid_kind:
-            forms[key] = invalid_form
-        else:
-            forms[key] = config["form"](initial={"date": timezone.localdate(), "month": timezone.localdate()})
-    latest_balance = records["balance"].first()
-    assets = latest_balance.total if latest_balance else 0
-    latest_debt_date = records["debt"].aggregate(latest=Max("date"))["latest"]
-    debt_total = sum((row.amount for row in records["debt"].filter(date=latest_debt_date)), 0) if latest_debt_date else 0
-    latest_income = records["income"].first()
-    income_total = latest_income.total if latest_income else 0
-    latest_expense = records["expense"].first()
-    expense_total = latest_expense.total if latest_expense else 0
-    net_worth = assets - debt_total
-    networth_records = list(records["networth"])
-    latest_snapshot_date = max((day for day in (latest_balance.date if latest_balance else None, latest_debt_date) if day), default=None)
-    if latest_snapshot_date and not any(row.date == latest_snapshot_date for row in networth_records):
-        networth_records.insert(0, {
-            "date": latest_snapshot_date, "funds": assets, "debts": debt_total,
-            "net_worth": net_worth, "auto_generated": True,
-        })
-    chart_values = [
-        ("资金", assets, "assets"),
-        ("负债", debt_total, "debts"),
-        ("净资产", net_worth, "net-worth"),
-        ("收入", income_total, "income"),
-        ("月开销", expense_total, "expenses"),
-    ]
-    scale = max((abs(value) for _label, value, _tone in chart_values), default=0) or 1
-    chart = [{"label": label, "value": value, "tone": tone, "width": max(2, int(abs(value) * 100 / scale)) if value else 0} for label, value, tone in chart_values]
-    return {
-        "balance_records": records["balance"], "debt_records": records["debt"],
-        "income_records": records["income"], "expense_records": records["expense"],
-        "networth_records": networth_records, "finance_forms": forms,
-        "finance_configs": configs, "chart": chart, "assets_total": assets,
-        "debt_total": debt_total, "income_total": income_total,
-        "expense_total": expense_total, "net_worth": net_worth,
-    }
-
-
-@login_required
-def finance_record_edit(request, kind, pk):
-    configs = _finance_configs()
-    config = configs.get(kind)
-    if not config:
-        return HttpResponseForbidden("无效的财务记录类型。")
-    item = get_object_or_404(config["model"], pk=pk, user=request.user)
-    form = config["form"](request.POST or None, instance=item)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, f"{config['title']}记录已更新。")
-        return redirect(f"{reverse('finance_records')}#{config['anchor']}")
-    return render(request, "core/form_page.html", {"form": form, "title": f"编辑{config['title']}记录", "back_url": "finance_records", "submit_label": "保存修改"})
-
-
-@login_required
-def finance_record_delete(request, kind, pk):
-    configs = _finance_configs()
-    config = configs.get(kind)
-    if not config:
-        return HttpResponseForbidden("无效的财务记录类型。")
-    item = get_object_or_404(config["model"], pk=pk, user=request.user)
-    if request.method == "POST":
-        item.delete()
-        messages.success(request, f"{config['title']}记录已删除。")
-    return redirect(f"{reverse('finance_records')}#{config['anchor']}")
-
-
-def _finance_configs():
-    return {
-        "balance": {"model": FinanceBalanceSnapshot, "form": FinanceBalanceForm, "title": "资金", "label": "新增资金记录", "anchor": "balances"},
-        "debt": {"model": FinanceDebt, "form": FinanceDebtForm, "title": "负债", "label": "新增负债记录", "anchor": "debts"},
-        "income": {"model": FinanceIncome, "form": FinanceIncomeForm, "title": "收入", "label": "新增收入记录", "anchor": "incomes"},
-        "expense": {"model": FinanceMonthlyExpense, "form": FinanceExpenseForm, "title": "月开销", "label": "新增月开销记录", "anchor": "expenses"},
-        "networth": {"model": FinanceNetWorth, "form": FinanceNetWorthForm, "title": "净资产", "label": "新增净资产记录", "anchor": "networth"},
-    }
-
-@login_required
-def exercise_health(request):
-    try:
-        raw_day = request.GET.get("date") or request.POST.get("date", "")
-        selected_day = date.fromisoformat(raw_day) if raw_day else timezone.localdate()
-    except ValueError:
-        selected_day = timezone.localdate()
-
-    meals = list(MealEntry.objects.filter(user=request.user, date=selected_day))
-    saved_meals = {item.meal_number: item for item in meals}
-    last_saved_meal = max(saved_meals, default=0)
-    meal_count = last_saved_meal
-    try:
-        requested_count = int(request.GET.get("meal_count", meal_count))
-        meal_count = min(50, max(meal_count, requested_count))
-    except (TypeError, ValueError):
-        pass
-
-    bound_meal_form = None
-    bound_meal_number = None
-    action = request.POST.get("action", "") if request.method == "POST" else ""
-    if request.method == "POST" and action == "add_meal":
-        try:
-            current_count = int(request.POST.get("meal_count", meal_count))
-        except ValueError:
-            current_count = meal_count
-        next_count = min(50, max(meal_count, current_count) + 1)
-        return redirect(f"{reverse('exercise_health')}?date={selected_day.isoformat()}&meal_count={next_count}#meals")
-
-    if request.method == "POST" and action == "save_meal":
-        try:
-            bound_meal_number = int(request.POST.get("meal_number", ""))
-        except ValueError:
-            bound_meal_number = None
-        if bound_meal_number is None or not 1 <= bound_meal_number <= 50:
-            messages.error(request, "餐次无效。")
-        else:
-            existing = MealEntry.objects.filter(user=request.user, date=selected_day, meal_number=bound_meal_number).first()
-            bound_meal_form = MealEntryForm(request.POST, instance=existing)
-            if bound_meal_form.is_valid():
-                cleaned = bound_meal_form.cleaned_data
-                if cleaned.get("food", "").strip() or cleaned.get("meal_time"):
-                    item = bound_meal_form.save(commit=False)
-                    item.user = request.user
-                    item.date = selected_day
-                    item.meal_number = bound_meal_number
-                    item.save()
-                    messages.success(request, f"第{bound_meal_number}餐已保存。")
-                elif existing:
-                    existing.delete()
-                    messages.success(request, f"第{bound_meal_number}餐记录已清空。")
-                next_count = max(meal_count, bound_meal_number)
-                return redirect(f"{reverse('exercise_health')}?date={selected_day.isoformat()}&meal_count={next_count}#meals")
-
-    if request.method == "POST" and action == "delete_meal":
-        try:
-            number = int(request.POST.get("meal_number", ""))
-        except ValueError:
-            number = 0
-        if 1 <= number <= 50:
-            MealEntry.objects.filter(user=request.user, date=selected_day, meal_number=number).delete()
-            following_meals = MealEntry.objects.filter(
-                user=request.user, date=selected_day, meal_number__gt=number
-            ).order_by("meal_number")
-            for meal in following_meals:
-                meal.meal_number -= 1
-                meal.save(update_fields=["meal_number"])
-        messages.success(request, f"第{number}餐记录已删除。")
-        remaining_slots = max(0, meal_count - 1)
-        return redirect(f"{reverse('exercise_health')}?date={selected_day.isoformat()}&meal_count={remaining_slots}#meals")
-
-    category_form = None
-    custom_type_form = CustomExerciseTypeForm(request.POST if request.method == "POST" and action == "add_custom_type" else None)
-    if request.method == "POST" and action == "add_custom_type" and custom_type_form.is_valid():
-        custom_type = custom_type_form.save(commit=False)
-        custom_type.user = request.user
-        custom_type.save()
-        return redirect(f"{reverse('exercise_health')}?date={selected_day.isoformat()}&manage_categories=1")
-
-    if request.method == "POST" and action == "delete_category":
-        category = get_object_or_404(ExerciseCategory, pk=request.POST.get("category_id"), user=request.user)
-        type_name = category.custom_type.name if category.custom_type_id else category.get_kind_display()
-        ExerciseLog.objects.filter(category=category).update(
-            category=None,
-            category_name_snapshot=category.name,
-            category_type_snapshot=type_name,
-        )
-        category.delete()
-        return redirect(f"{reverse('exercise_health')}?date={selected_day.isoformat()}&manage_categories=1")
-
-    if request.method == "POST" and action == "delete_custom_type":
-        custom_type = get_object_or_404(CustomExerciseType, pk=request.POST.get("custom_type_id"), user=request.user)
-        with transaction.atomic():
-            for category in custom_type.categories.all():
-                ExerciseLog.objects.filter(category=category).update(
-                    category=None,
-                    category_name_snapshot=category.name,
-                    category_type_snapshot=custom_type.name,
-                )
-            custom_type.delete()
-        return redirect(f"{reverse('exercise_health')}?date={selected_day.isoformat()}&manage_categories=1")
-
-    if request.method == "POST" and action == "add_category":
-        category_form = ExerciseCategoryForm(request.POST, user=request.user)
-        if category_form.is_valid():
-            kind = category_form.cleaned_data["kind"]
-            custom_type = category_form.cleaned_data["custom_type"]
-            name = category_form.cleaned_data["name"].strip()
-            duplicate_filter = {"user": request.user, "kind": kind, "name": name, "custom_type": custom_type}
-            if ExerciseCategory.objects.filter(**duplicate_filter).exists():
-                category_form.add_error("name", "这个分类已经添加过了。")
-            else:
-                category = category_form.save(commit=False)
-                category.user = request.user
-                category.custom_type = custom_type
-                category.name = name
-                category.save()
-                return redirect(f"{reverse('exercise_health')}?date={selected_day.isoformat()}&manage_categories=1")
-
-    bound_exercise_form = None
-    editing_exercise_id = None
-    if request.method == "POST" and action == "edit_exercise":
-        try:
-            editing_exercise_id = int(request.POST.get("exercise_id", ""))
-        except ValueError:
-            editing_exercise_id = None
-        exercise_to_edit = get_object_or_404(ExerciseLog, user=request.user, pk=editing_exercise_id, date=selected_day)
-        bound_exercise_form = ExerciseLogForm(request.POST, instance=exercise_to_edit, user=request.user)
-        if bound_exercise_form.is_valid():
-            bound_exercise_form.save()
-            messages.success(request, "运动记录已更新。")
-            return redirect(f"{reverse('exercise_health')}?date={selected_day.isoformat()}#exercise-log")
-
-    exercise_form = ExerciseLogForm(request.POST if request.method == "POST" and action == "add_exercise" else None, user=request.user)
-    if request.method == "POST" and action == "add_exercise" and exercise_form.is_valid():
-        exercise = exercise_form.save(commit=False)
-        exercise.user = request.user
-        exercise.date = selected_day
-        exercise.save()
-        messages.success(request, "运动记录已保存。")
-        return redirect(f"{reverse('exercise_health')}?date={selected_day.isoformat()}#exercise-log")
-
-    if request.method == "POST" and action == "delete_exercise":
-        try:
-            exercise_id = int(request.POST.get("exercise_id", ""))
-        except ValueError:
-            exercise_id = 0
-        ExerciseLog.objects.filter(user=request.user, pk=exercise_id, date=selected_day).delete()
-        messages.success(request, "运动记录已删除。")
-        return redirect(f"{reverse('exercise_health')}?date={selected_day.isoformat()}#exercise-log")
-
-    meal_rows = []
-    meal_numbers = sorted(saved_meals)
-    meal_numbers.extend(range(last_saved_meal + 1, meal_count + 1))
-    if bound_meal_form is not None and bound_meal_number not in meal_numbers:
-        meal_numbers.append(bound_meal_number)
-        meal_numbers.sort()
-    for number in meal_numbers:
-        entry = saved_meals.get(number)
-        form = bound_meal_form if bound_meal_number == number and bound_meal_form else MealEntryForm(instance=entry)
-        meal_rows.append({"number": number, "entry": entry, "form": form})
-    categories = ExerciseCategory.objects.filter(user=request.user)
-    custom_types = CustomExerciseType.objects.filter(user=request.user).prefetch_related("categories")
-    daily_exercise_logs = ExerciseLog.objects.filter(user=request.user, date=selected_day).select_related("category")
-    exercise_rows = []
-    for log in daily_exercise_logs:
-        edit_form = bound_exercise_form if editing_exercise_id == log.pk and bound_exercise_form else ExerciseLogForm(instance=log, user=request.user)
-        edit_form.fields["kind"].widget.attrs["id"] = f"id_kind_edit_{log.pk}"
-        edit_form.fields["notes"].widget.attrs["id"] = f"id_notes_edit_{log.pk}"
-        exercise_rows.append({"log": log, "form": edit_form, "editing": editing_exercise_id == log.pk})
-    training_categories = list(dict.fromkeys(log.category.name if log.category_id else log.category_name_snapshot for log in daily_exercise_logs))
-    meal_total = len(meals)
-    training_total = daily_exercise_logs.count()
-    exercise_month = _parse_calendar_month(request.GET.get("exercise_month"), selected_day)
-    exercise_month_end = (exercise_month.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
-    monthly_exercise_counts = {
-        row["date"]: row["total"]
-        for row in ExerciseLog.objects.filter(
-            user=request.user, date__range=(exercise_month, exercise_month_end)
-        ).values("date").annotate(total=Count("id"))
-    }
-    exercise_calendar_weeks = [
-        [{"date": day, "count": monthly_exercise_counts.get(day, 0), "in_month": day.month == exercise_month.month, "selected": day == selected_day}
-         for day in week]
-        for week in calendar.Calendar(firstweekday=0).monthdatescalendar(exercise_month.year, exercise_month.month)
-    ]
-    return render(request, "core/exercise_health.html", {
-        "selected_day": selected_day,
-        "previous_day": selected_day - timedelta(days=1),
-        "next_day": selected_day + timedelta(days=1),
-        "meal_rows": meal_rows,
-        "meal_count": meal_count,
-        "exercise_form": exercise_form,
-        "category_form": category_form,
-        "aerobic_categories": categories.filter(kind=ExerciseCategory.Kind.AEROBIC),
-        "anaerobic_categories": categories.filter(kind=ExerciseCategory.Kind.ANAEROBIC),
-        "custom_categories": categories.filter(kind=ExerciseCategory.Kind.CUSTOM),
-        "custom_types": custom_types,
-        "custom_type_form": custom_type_form,
-        "exercise_logs": daily_exercise_logs,
-        "exercise_rows": exercise_rows,
-        "all_exercise_categories": categories,
-        "meal_total": meal_total,
-        "meal_ring_percent": min(meal_total, 4) * 25,
-        "training_total": training_total,
-        "training_ring_percent": 100 if training_total else 0,
-        "training_categories": training_categories,
-        "exercise_month": exercise_month,
-        "previous_exercise_month": (exercise_month - timedelta(days=1)).replace(day=1),
-        "next_exercise_month": (exercise_month_end + timedelta(days=1)).replace(day=1),
-        "exercise_calendar_weeks": exercise_calendar_weeks,
-        "exercise_month_days": len(monthly_exercise_counts),
-        "exercise_month_sessions": sum(monthly_exercise_counts.values()),
-    })
 
 @login_required
 def tasks(request):
@@ -1210,13 +804,15 @@ def habit_log(request, pk):
 def habit_daily_note(request, pk):
     habit = get_object_or_404(Habit, pk=pk, user=request.user)
     if request.method == "POST":
-        text = request.POST.get("notes", "").strip()
+        if "notes" not in request.POST:
+            return JsonResponse({"ok": False, "error": "缺少 notes 参数。"}, status=400)
+        text = request.POST["notes"].strip()
         log, created = HabitLog.objects.get_or_create(user=request.user, habit=habit, date=timezone.localdate(), defaults={"completed": False, "notes": text})
         if created and not text:
             log.delete()
         elif not created:
             log.notes = text
-            if not text and not log.completed:
+            if not text and not log.completed and not log.note:
                 log.delete()
             else:
                 log.save(update_fields=["notes"])
@@ -1399,8 +995,6 @@ def settings_page(request):
     navigation_order = normalize_order(setting.navigation_order, NAV_ITEMS)
     dashboard_order = normalize_order(setting.dashboard_order, DASHBOARD_ITEMS)
     dashboard_visible = visible_ids(setting.dashboard_visible, DASHBOARD_ITEMS)
-    if "fat_loss" not in setting.dashboard_order.split(",") and "fat_loss" not in dashboard_visible:
-        dashboard_visible.append("fat_loss")
     dashboard_widths = normalize_dashboard_widths(setting.dashboard_widths)
     visible_set = set(dashboard_visible)
     return render(request, "core/settings.html", {"domain_count": Domain.objects.filter(user=request.user).count(), "habit_count": Habit.objects.filter(user=request.user).count(), "setting": setting, "navigation_items": [{"id": key, "label": nav_by_id[key][1]} for key in navigation_order], "dashboard_items": [{"id": key, "label": dashboard_by_id[key][1], "visible": key in visible_set, "width": dashboard_widths.get(key, "full" if key in {"stats", "weekly"} else "half"), "resizable": key not in {"stats", "weekly"}} for key in dashboard_order], "navigation_order": ",".join(navigation_order), "dashboard_order": ",".join(dashboard_order), "dashboard_visible": ",".join(dashboard_visible)})
