@@ -24,7 +24,7 @@ Local-first 的目标与行动管理系统；目标、阶段计划、任务、�
 
 已批准退役功能/模型及 tool_order 已退出新版，历史迁移完整保留；原库不删除。保护 HabitLog.note/notes、Task 两个时间字段和 BlackboardNote、用户隔离与核心关系。Blackboard 不属于退役 BB NOTES。
 
-main 是稳定发布基线；develop 日常集成；feature/* 和 release/* 按需。原根提交及历史保留。D1/D2 收敛与已知排序修复已实施，不再描述为未提交候选；本次文档修改自身尚未提交。
+main 是稳定发布基线；develop 日常集成；feature/* 和 release/* 按需。原根提交及历史保留。D1/D2 收敛与已知排序修复已实施，不再描述为未提交候选。
 
 ## ADR-023：版本化发布与数据兼容
 

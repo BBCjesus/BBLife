@@ -27,7 +27,7 @@ git push origin develop
 
 保留根提交 fe4ca15cbffe819bb23f248b87b941932c2e8749 和历史。不强推、不 reset --hard、不自动 git add .、不修改全局认证。远端为 BBCjesus/BBLife 私有仓库；本地 origin 引用只代表最近同步状态。
 
-当前已部署源码为 7e281cc7f96995d5f1af16f3687d18c417f70ab0。本次文档同步留下未提交差异；不要用本页的历史干净状态覆盖这些修改。
+当前已部署源码为 7e281cc7f96995d5f1af16f3687d18c417f70ab0。工作区和提交状态以实际 Git 检查为准，不得依据文档中的历史状态覆盖已有修改。
 
 ## 验证与 main 准入
 

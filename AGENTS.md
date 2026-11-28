@@ -14,7 +14,7 @@
 - 正式实例是 production，部署源码提交 `7e281cc7f96995d5f1af16f3687d18c417f70ab0`，core 节点 `0058_retire_legacy_domains`；实际后续版本由 active.json 核实。
 - 2026-11-28 精简技术验收通过，用户反馈正常使用；不要宣称全部功能或本轮全量测试全部通过。历史全量 99/100 后，排序修复 3 项定向回归通过。
 - 跨浏览器真实导入专项、旧 SW 实际退役与 D6 旧目录清理均由用户暂缓。不要自主恢复这些任务或把它们当本次迁移尚未完成。
-- 本次 README/AGENTS/docs 同步是文档工作区修改，尚未提交推送；不把旧“D3 未部署”“正式库仍是0055”等状态继续当现状。
+- README、AGENTS 和 docs 已同步迁移完成状态；不把旧“D3 未部署”“正式库仍是0055”等状态继续当现状。提交与推送状态通过实际 Git 检查核实。
 
 依据：`reports/d5-cutover-20261128/report.json`、`reports/acceptance-20261128/focused-131247-141068.json`、`reports/legacy-isolation-20261128/report.json`（均位于工程根而非仓库内）。历史报告原文保留。
 

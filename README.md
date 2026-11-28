@@ -6,9 +6,9 @@ Local-first 的个人目标与行动管理系统。使用 Django 5.2、SQLite、
 
 Git 接入、核心产品收敛、独立运行环境、真实数据迁移、备份切换和精简技术验收已完成。唯一正式实例是 `H:/Engineering/BBLife/production`，入口为 <http://127.0.0.1:8000/>。旧 `H:/GPT/lifeos` 已退出日常使用，保留历史，不再是正式数据源。
 
-当前已部署源码提交为 `7e281cc7f96995d5f1af16f3687d18c417f70ab0`，发布标识为 `bblife-core-7e281cc7-20261128`，core 迁移节点为 `0058_retire_legacy_domains`。本次文档同步不改变运行版本，也不代表新增 Git 提交。以后以 `production/releases/active.json` 和对应发布清单核实实际部署版本，不把此处日期快照当永久状态。
+当前已部署源码提交为 `7e281cc7f96995d5f1af16f3687d18c417f70ab0`，发布标识为 `bblife-core-7e281cc7-20261128`，core 迁移节点为 `0058_retire_legacy_domains`。源码文档提交不会自动改变正式运行版本。以后以 `production/releases/active.json` 和对应发布清单核实实际部署版本，不把此处日期快照当永久状态。
 
-截至精简验收，main、develop 及本地 origin 跟踪引用处于上述基线；仓库当时干净。本次维护文档修改尚未提交，不能再将当前工作区描述为干净。私有远端为 <https://github.com/BBCjesus/BBLife>；跟踪引用只代表上次同步状态。
+截至精简验收，main、develop 及本地 origin 跟踪引用处于上述基线；仓库当时干净。当前工作区是否干净、提交是否已推送，应通过 git status 和远端同步结果核实。私有远端为 <https://github.com/BBCjesus/BBLife>；跟踪引用只代表上次同步状态。
 
 ## 目录职责
 
