@@ -1,74 +1,61 @@
 # BBLife 项目协作约定
 
-依据：BBLIFE-2.5.5-ENGINEERING-V2，2026-11-27。本文件适用于 `H:/Engineering/BBLife/repository`；用户当前指令优先于历史报告和旧规则。架构目标不等于实施授权。
+适用 `H:/Engineering/BBLife/repository`。长期架构依据为 2026-11-27 BBLIFE-2.5.5-ENGINEERING-V2；当前状态同步于 2026-11-28。用户当前明确指令优先于历史文档；已有具体授权持续有效，小型低风险改动不重复申请确认，工具审批仍须遵守。
+
+## 接手时先读
+
+先读 README 的当前状态、与任务相关的 docs；涉及正式实例时核对 `H:/Engineering/BBLife/production/releases/active.json` 及其发布清单，查相关最新报告。不要自动读取真实 .env、账号密码、密钥、Cookie 或浏览器私人正文。
+
+本机维护手册入口：`H:/Engineering/BBLife/production/维护手册/00-阅读入口与当前状态.md`。它不是源码权威；路径以本机实际存在为准。仓库文档可随 Git 迁移，本机报告和配置不会自动跟随 clone。
+
+## 当前已完成与暂缓
+
+- D0 架构固化、D1 核心收敛、D2 Git 接入、D3 独立正式环境、D4 备份解耦、D5 真实数据接管及异机恢复验证均已完成。
+- 正式实例是 production，部署源码提交 `7e281cc7f96995d5f1af16f3687d18c417f70ab0`，core 节点 `0058_retire_legacy_domains`；实际后续版本由 active.json 核实。
+- 2026-11-28 精简技术验收通过，用户反馈正常使用；不要宣称全部功能或本轮全量测试全部通过。历史全量 99/100 后，排序修复 3 项定向回归通过。
+- 跨浏览器真实导入专项、旧 SW 实际退役与 D6 旧目录清理均由用户暂缓。不要自主恢复这些任务或把它们当本次迁移尚未完成。
+- 本次 README/AGENTS/docs 同步是文档工作区修改，尚未提交推送；不把旧“D3 未部署”“正式库仍是0055”等状态继续当现状。
+
+依据：`reports/d5-cutover-20261128/report.json`、`reports/acceptance-20261128/focused-131247-141068.json`、`reports/legacy-isolation-20261128/report.json`（均位于工程根而非仓库内）。历史报告原文保留。
 
 ## 产品与技术边界
 
-- BBLife V1.0 是 Local-first 的个人目标与行动管理系统。核心闭环：目标→阶段计划→任务→日常行动→习惯→日历→日/周复盘→目标调整。
-- 核心范围：目标、任务、习惯、日历/时间安排、今日工作台、Blackboard、DailyReview、WeeklyReview、周计划及阶段安排。
-- 保护 `HabitLog.note`、`HabitLog.notes`、`BlackboardNote`、`Task.actual_minutes`、`Task.estimated_minutes`、用户隔离及核心关系。Blackboard 不是 BB NOTES。
-- TimeLog、PeriodReview、生活中心及已决定退出的健康/减脂/戒烟/财务/园艺/BB NOTES/仓位计算器/笑杯等模块、`UserSetting.tool_order` 不属于 V1.0。当前仍存实现须在 D1 分批批准退出，不因这条规则自动删除。
-- 保持 Django 5.2 单体、现有 core App、SQLite、Django Templates、原生 JavaScript/CSS。不为目录整齐拆 App，不引入无明确需求的微服务、Redis、Celery 或插件框架。
-- Windows Desktop 与 Docker Self-hosted 共用源码及产品版本；小米可承担 Linux 测试及后续环境。当前唯一正式实例目标以本文件目录契约为准，不能将旧 Stable/Beta 规划当已部署实例。WSL 可选，不是必要链路；阿里云只承载获准静态内容。
-- 不开放公开注册；Django 认证、CSRF、服务端校验和按用户隔离保持。无外部 AI 功能，现有协议预留不等于已实现服务。
+- 保持 Django 5.2 单体、core App、SQLite、Templates、原生 JS/CSS。目标→阶段计划→任务→行动→习惯→日历→日/周复盘为核心闭环。
+- 保护 HabitLog.note 与 notes、Task.actual_minutes 与 estimated_minutes、BlackboardNote、用户隔离及核心关系；Blackboard 不是退役 BB NOTES。
+- TimeLog、PeriodReview、生活中心及已批准的小插件退出已实施，历史迁移完整保留；不能因旧文件名/历史模型曾存在而恢复范围或再删历史迁移。
+- 不开放注册、不新增外部 AI、微服务、Redis/Celery 等无需求组件。Windows 与未来 Linux/Docker 共用源码；安装包、镜像和 CI 发布不是已交付能力。WSL 不是必要链路。
 
-## 唯一工程权威与目录边界
+## 唯一目录权威
 
-| 目录 | 职责与边界 |
-| --- | --- |
-| `H:/Engineering/BBLife/repository` | 唯一源码和 Git 历史权威；日常开发/集成在此进行，不承担正式运行 |
-| `H:/Engineering/BBLife/test-environment` | 隔离 Python、虚构数据库和测试配置；不得连接正式数据库或使用正式密钥 |
-| `H:/Engineering/BBLife/production` | 唯一正式运行实例目标；与 repository 物理分离，不是第二个 Git 仓库 |
-| `H:/Engineering/BBLife/protected-backups` | 经确认的保护备份、manifest 和必要恢复资料，不混入普通测试文件 |
-| `H:/Engineering/BBLife/reports` | 版本化审查、实施、验收和发布记录 |
+- `H:/Engineering/BBLife/repository`：唯一源码/Git 权威，日常开发；不存正式数据、密钥、venv。
+- `H:/Engineering/BBLife/test-environment`：隔离测试；普通测试只选虚构数据。历史真实来源副本（如 B3.2）不得自动用于普通测试或清理。
+- `H:/Engineering/BBLife/production`：唯一真实运行实例；布局 app、.venv、.env、data/db.sqlite3、.browser-backups、logs、releases。根级 BAT/说明/维护手册为本机资料，无独立 Git。
+- `protected-backups`、`reports`、`database-audit`、`git-staging`：继续保护，不因未入简图而删除。
+- `H:/GPT/lifeos`：保留历史，不接受新版日常开发；旧 BAT 停用，旧手动 runserver 限 127.0.0.1:18000，旧 Cookie 独立命名。旧写入不会同步新版。清理需具体授权。
 
-旧项目 `H:/GPT/lifeos` 在新版正式接管和恢复验证前原样保留，仍是现用数据/环境来源；不得在其中继续新版日常开发，不提前删除数据库、.venv、配置、浏览器数据或旧 Git。旧目录不再执行改名路线。后续归档/清理属于 D6，须独立批准。
+## 开发、Git 与发布
 
-现有 database-audit、git-staging 和历史工程证据继续保护，不因目标结构简图未列出就删除。真实来源副本审计不属于普通虚构测试；已知 B3.2 真实工作副本仍在 test-environment，后续整理需单独授权，不能当作合成数据自动选用。
+- main 为稳定发布基线，develop 为日常开发/集成；feature/* 按任务使用，release/* 仅在需要冻结验收且继续并行开发时创建。分支不等于实例，不自动部署。
+- 保留根提交 `fe4ca15cbffe819bb23f248b87b941932c2e8749` 和历史；不 reset --hard、不强推、不覆盖未提交成果。仅按任务审查并暂存具体文件，不能用 git add . 代替内容审查。
+- 提交/推送等按用户实际授权执行；未授权上传时不自动推送，不索要或输出凭据，不改全局身份或认证以掩盖问题。
+- 从受审 Git 版本按白名单生成 app 载荷，记录 SHA256、来源提交、迁移与验证结果。不整仓覆盖 production、不用镜像删除，不覆盖 .env、data、venv、浏览器导出、日志或发布记录。
+- 本次文档同步不改变已经部署的 7e281cc7 运行版本。后续功能/发布变化同步 README、AGENTS 和相关 docs；历史报告不改写，新增报告记录新事实。
 
-## Git、main 与发布
+## 数据、配置、运行与恢复
 
-- 保留根提交 `fe4ca15cbffe819bb23f248b87b941932c2e8749`，不 reset、覆盖工作区、重写历史或清理已验收未提交成果。
-- main 的正式职责是经过验收的 V1.0 核心产品；本地与 GitHub main 已落地核心基线 932e7a98，包含 HabitLog/B2/D0/D1 成果；原根历史保留。D3 改动当前在 develop 工作区，须验收后提交，不能以旧 main 覆盖未提交适配。
-- develop 已在 D2 基线之后按 D3 授权建立，负责日常集成；feature/* 承载独立任务；release/* 用于冻结验收。分支不等于实例，不自动触发部署。
-- Git 提交、分支、合并、标签、GitHub 认证、远程创建与推送分别按授权执行；不得 git add . 代替逐项审查，不自动推送。保留已验收仓库身份，设备认证独立，不共享私钥。
-- main 准入：核心范围明确、无新增已知回归、Python/JavaScript/必要浏览器结果清楚、模型与迁移一致、无真实配置/数据/venv、提交可追溯且可从 Git 重建发布清单。
-- 既有首页排序失败保留修改前对照与复现记录；一次通过不等于修复，不跳过或改断言伪装通过。既有问题须单独登记并在产品验收中明确处理。
-- 发布从受审 Git 版本按白名单生成，记录检出规则、SHA256、迁移与测试证据；禁止整个 repository 覆盖 production。实例配置、数据、venv、浏览器导出、日志及 .git 不进入源码发布包。详见 [发布清单设计](docs/RELEASE_MANIFEST.md)。
-
-## 实例、配置与备份
-
-- production 目标布局：app/、.venv/、.env、data/db.sqlite3、.browser-backups/、logs/、releases/。D3 已准备目录、独立 venv 与空密钥 .env.example；真实 .env、数据库及源码发布仍待后续批准。
-- 当前源码 BASE_DIR 指向 app 根；外置 `.env` 需明确 `BBLIFE_ENV_FILE`，正式数据库需明确绝对 `DJANGO_DATABASE_PATH`。D3 已新增 DJANGO_BROWSER_BACKUP_ROOT 绝对路径支持和正式启动生命周期日志；production 目前只有环境骨架，尚未部署 app 或接管真实配置/数据库。
-- 正式启动与迁移入口必须分离；启动失败不自动建库、migrate、安装依赖或修复。现有开发启动器会迁移，旧恢复脚本会覆盖数据库，不得当正式安全入口或只读检查运行。
-- 原正式 SECRET_KEY 不随意更换，不用测试密钥；真实来源不明则停止配置操作，不输出密钥或凭据。环境文件/真实配置永不入 Git。
-- 正式环境 .venv 的创建或验证在 D3 获准后进行；不能直接移动/复制旧虚拟环境便宣称可用。旧 .venv 仍有外部备份依赖，保持原样。
-- 外部统一备份与项目内浏览器备份分别核验。D4 需审查 Run-Backup.ps1、backup.py、project_archive.py、现役任务、解释器、数据库与导出路径及恢复工具；恢复验证前不解除旧依赖，不清理历史成功备份。
-
-## 分阶段授权与停止规则
-
-| 阶段 | 当前制度 |
-| --- | --- |
-| D0 | 在获准范围更新架构文档、AGENTS 和发布清单设计；不改业务源码/数据库 |
-| D1 | 每批先提交精确差异/共享依赖/数据影响，等待批准；源码退出和数据删除分开审批，不改历史迁移 |
-| D2 | 核心基线、敏感信息/白名单/测试/可恢复提交审查；Git 与 GitHub 动作分别批准 |
-| D3 | production 环境/配置/入口建设须确认，不启动旧入口指向新版数据库 |
-| D4 | 外部备份程序/任务改造须确认，保留旧备份恢复能力 |
-| D5 | 明确维护窗口、停写、版本/配置/保护备份后才能接管数据库及执行批准迁移 |
-| D6 | 新实例接管并恢复验收后，另批审查旧项目归档/清理 |
-| E | D 阶段完成后的正式验收，真实结果与历史结果分开记录 |
-
-D1 可能增加 0056 之后的迁移；届时 D5 的旧“仅0056待执行”清单失效，必须按实际图重新审批，不能让普通 migrate 顺带执行其他未获准数据删除。D4 可先做解耦准备与隔离验证，实际备份来源切换须与 D5 唯一正式实例切换协调，不能提前中断旧保护。
-
-任何摘要、数据库、配置来源或依赖与预期不符，停止对应操作保留证据，不自行改业务代码、重置库或恢复覆盖。不自动跨阶段。
+- 正式启动入口 `app/scripts/start_production.py --instance-root ...production`；--check 只读预检。启动不建库、不迁移、不安装依赖，缺失或歧义即停止。
+- Waitress 监听 127.0.0.1:8000，WhiteNoise 提供收集后的静态文件。当前无新增 Windows 服务或开机自启，不因维护任务自行添加。
+- 显式选择 production/.env 和绝对数据库、导出路径。进程同名变量优先；不读取输出私密配置，不更换原 SECRET_KEY、不使用测试密钥。
+- 模型/结构变更用新增迁移；保留历史迁移，禁止 fake、手改 django_migrations、盲目 migrate 或直接 DROP 来消除版本不匹配。正式数据删除、覆盖恢复和结构迁移须先明确影响、保护和具体授权。
+- 外部备份来源已为 production；解释器已与旧 .venv 解耦。SQLite 用一致性快照；浏览器导出单独核验；.env/.venv 不在外部项目归档中，私密配置单独保护。不得因为 Git 成功就声称数据已备份。
+- 恢复先在新隔离位置校验，实际覆盖前保护当前数据、匹配代码/数据库/配置并确认停写。Git 回滚不恢复业务数据；反向迁移未必找回退役数据。
 
 ## 精准修改与验证
 
-- 修改前追踪视图、表单、服务、URL、模板和前端引用。不得按名称、历史来源或未发现引用直接删文件；复盘日历、日期工具、编辑器、布局等共享基础设施单独判断。
-- 核心行为、富文本清理、黑板尺寸/草稿、目标任务/周计划关系和习惯追踪按产品约定保护；BB NOTES 退出不授权删除共享编辑器或双备注。
-- 完整保留历史迁移；增量迁移先审查再在获准副本验证。禁止 fake、手改 django_migrations、直接 DROP 或以源码回滚代替数据库恢复。
-- 测试使用隔离虚构数据；真实来源副本演练需另批路径/读写授权。不要把浏览器 GET 或导入 Django 一概视为零写入操作。
-- 按实际风险运行必要检查，记录环境/范围/失败/未验证项。文档专改用文档与保护校验，不引用历史测试冒充本轮运行。
-- .gitattributes 的检出规则保持；行尾规范化单独审核，不擅自 renormalize。没有新静态资源改动，不顺手变更前端版本号。
+先追踪入口和必要依赖，只改需求相关内容；共享编辑器、日期处理、复盘日历等不按历史来源整体删除。避免无关重构、格式规范化、前端版本号变更。
 
-相关文档：[架构决策](docs/ARCHITECTURE.md)、[开发制度](docs/DEVELOPMENT.md)、[部署边界](docs/DEPLOYMENT.md)。
+测试必须指定独立配置和虚构库，不指向 production/旧正式库。历史编排器可能创建测试库、迁移和改写测试日志，先审查再使用；不要将所有 GET、导入 Django 或 manage.py 命令一概描述为零写入。
+
+低风险改动运行必要定向检查；失败先复现修复后复验。报告注明本轮与历史结果、真实范围和未验证项，不用旧全绿替代新检查。文档专改检查内容、引用、差异和保护边界，不重跑应用全量。
+
+遇路径、摘要、数据或依赖与预期不符，停止相关动作保留现场，不自动建库、升级、迁移或恢复覆盖。删除、正式覆盖、权限/网络/服务改动及外部上传仍遵循用户确认和工具权限要求。

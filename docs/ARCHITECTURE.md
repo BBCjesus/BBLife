@@ -1,86 +1,45 @@
 # BBLife Architecture V1.0
 
-决策依据：BBLIFE-2.5.5-ENGINEERING-V2，2026-11-27。状态：长期架构已确认，D0仅固化规则；后续阶段分别授权。架构版本不等于已发布软件版本或Git标签。
+长期决策依据：2026-11-27 BBLIFE-2.5.5-ENGINEERING-V2。实施状态同步：2026-11-28。架构版本不是软件标签，也不表示未来交付能力已经实现。
 
-## 产品与技术基础
+## 产品和运行机制
 
-BBLife是Local-first的个人目标与行动管理系统。目标、阶段计划、任务、日常行动、习惯追踪、日历安排、DailyReview和WeeklyReview构成闭环；Blackboard是核心工作台轻量随手记。复盘不是独立生活插件。
+Local-first 的目标与行动管理系统；目标、阶段计划、任务、日常行动、习惯、日历、Blackboard 与日/周复盘构成核心闭环。不开放注册，不接入外部 AI。
 
-保留Django5.2单体、core App、SQLite、Templates、原生JS/CSS，不因双交付引入微服务、Redis、Celery、独立API前端或插件框架。认证、CSRF、服务端校验及用户隔离共用基础设施。Local-first不等于承诺安装/发布从不联网，也不等于跨设备同步已实现。
+浏览器 → 本机 Waitress → WhiteNoise / Django 中间件与路由 → core 视图/表单/服务 → Django ORM → SQLite。模板、原生 JavaScript/CSS 形成界面。浏览器 localStorage 与服务器数据库是两类存储，导出 JSON 连接其备份流程，不等于实时跨设备同步。
 
-Windows Desktop与Docker Self-hosted复用同一源码和产品版本。Windows承担开发和当前实例建设；小米可承担Linux测试和后续获准环境；阿里云只用于获准静态内容。WSL是可选工具，不是必要开发、构建或恢复链路；现有AI协议预留不代表已实现外部AI能力。
+保持 Django 5.2 单体与一个 core App；不引入无需求的服务拆分、插件平台或 Redis/Celery。Windows 当前承担正式运行；未来 Docker/Linux 与 Windows 共用源码。安装包、容器发布、跨设备同步和 CI 自动部署均未作为本次交付。
 
-## ADR-021：Engineering唯一工程根与正式实例分离
+## ADR-021：唯一工程根与实例分离
 
-| 组成 | 唯一目录 | 权威边界 |
-| --- | --- | --- |
-| 源码/Git | `H:/Engineering/BBLife/repository` | 日常开发与集成；不运行正式实例，不存正式数据/密钥/venv |
-| 普通测试 | `H:/Engineering/BBLife/test-environment` | 独立环境及虚构数据，不连正式库 |
-| 正式实例 | `H:/Engineering/BBLife/production` | 唯一正式运行目标，与仓库物理分离，无独立Git历史 |
-| 保护备份 | `H:/Engineering/BBLife/protected-backups` | 合格备份、manifest及必要恢复资料 |
-| 工程记录 | `H:/Engineering/BBLife/reports` | 版本化审查、批准、实施及验收证据 |
+`H:/Engineering/BBLife` 为工程根。repository 是唯一源码/Git 权威；test-environment 是隔离测试；production 是已接管的唯一正式实例；protected-backups 保存保护资料；reports 保存工程证据。database-audit/git-staging 继续保留。
 
-生产代码只能由受审Git版本和发布清单生成。运行数据、真实配置、.venv、浏览器导出和日志不进入Git或源码产物；生产文件变化不反向同步到仓库。Git备份源码，不能替代业务与密钥备份。
+正式布局：app（发布载荷）、.venv、.env、data/db.sqlite3、.browser-backups、logs、releases。根级便捷 BAT、说明和维护手册为本机资料，不进入源码 Git。无第二个正式 Git 仓库。
 
-旧 `H:/GPT/lifeos` 保留现用数据、原环境、旧Git及回滚参考；在新实例接管和恢复验收前不改名、不删除、不继续新版开发。V2取消旧改名路线。旧路径的外部备份/快捷方式/任务依赖要在D4逐一解除，不能提前移走旧venv。
+旧 H:/GPT/lifeos 已退出日常使用，原数据和历史保留；旧 BAT 停用，手动入口限 127.0.0.1:18000，独立 Cookie 名避免普通登录冲突。新版为 127.0.0.1:8000；不同端口不是 Cookie 安全边界。旧写入不自动同步新版，D6 清理暂缓。
 
-现有database-audit、git-staging和历史报告继续保护，不属于新增长期活跃产品组件。真实数据副本审计应与普通测试隔离；B3.2历史真实副本所在目录的后续整理另批批准，不在D0移动或清理。
+## ADR-022：核心 main 与分阶段退役
 
-### production路径契约
+13 个核心模型：Domain、Project、Task、TimeBlock、CalendarEvent、Habit、HabitLog、DailyReview、WeeklyReview、WeeklyFocusTask、WeeklyFreeDay、UserSetting、BlackboardNote。
 
-```text
-production/
-  app/                  # 验收源码发布载荷，不含.git
-  .venv/                # 独立正式Python环境
-  .env                  # 私密实例配置
-  data/db.sqlite3       # 唯一明确的正式数据库绝对路径
-  .browser-backups/     # 浏览器业务导出，保留账户/资料边界
-  logs/                 # 运行日志
-  releases/             # 发布/部署清单与版本信息，不等于第二份活跃实例
-```
+已批准退役功能/模型及 tool_order 已退出新版，历史迁移完整保留；原库不删除。保护 HabitLog.note/notes、Task 两个时间字段和 BlackboardNote、用户隔离与核心关系。Blackboard 不属于退役 BB NOTES。
 
-这是目标契约，D0没有创建实例。当前BASE_DIR随源码根，配置文件和数据库可显式外置，但浏览器导出和日志尚需D3受审适配。不能创建空库/默认app/db.sqlite3来“补齐”启动；任何缺失或路径歧义停止。
+main 是稳定发布基线；develop 日常集成；feature/* 和 release/* 按需。原根提交及历史保留。D1/D2 收敛与已知排序修复已实施，不再描述为未提交候选；本次文档修改自身尚未提交。
 
-## ADR-022：核心产品main与阶段化退役
+## ADR-023：版本化发布与数据兼容
 
-main正式范围：目标、任务、习惯、日历及时间安排、今日工作台、Blackboard、DailyReview、WeeklyReview、周计划/阶段安排。保护HabitLog.note/notes、Task.actual_minutes/estimated_minutes、BlackboardNote及核心用户/业务关系。
+受审 Git 引用 → 发布白名单/生成静态资源 → SHA256 清单 → 受控发布 app → 独立数据与配置校验。不能整个 repository 覆盖实例，不能 /MIR 清理生产文件。
 
-TimeLog、PeriodReview、生活中心和已决定退出的小插件、UserSetting.tool_order不属于V1.0。当前候选还存在20个退役领域模型及相关实现；产品决策不授权按名称删除。D1逐批追踪共享服务、编辑器、导航、复盘日历、数据/浏览器/备份依赖，再独立审批源码和数据处置，保留历史迁移。
+当前发布为 bblife-core-7e281cc7-20261128，源码 7e281cc7f96995d5f1af16f3687d18c417f70ab0，250 个运行文件；生产 core 节点0058。实际版本以 production/releases/active.json 及对应 manifest 为准。发布清单不是通用自动部署工具。
 
-当前根提交fe4ca15cbffe819bb23f248b87b941932c2e8749及历史必须保留。HabitLog和B2修复在未提交候选中；当前HEAD不是包含这些修复的发行版，当前工作区也未完成极简产品基线。不得直接导出HEAD回退补丁或宣称main已验收。
+启动和迁移分离；原 SECRET_KEY 持久保存；缺库/缺配置/迁移不符即拒绝启动，不自动修复。数据迁移不能由“源码包含迁移文件”推导授权；不 fake、不删历史节点。
 
-main仅合入受审核心版本；develop在D2验收与获准后建立；feature/*独立开发、release/*冻结验收。产品版本、Git引用和运行实例分开；Git及GitHub动作分别审批，不自动创建远程或推送。
+## 备份、验收与历史关系
 
-准入包含明确产品范围、无新增已知回归、完整测试证据、模型/迁移一致、敏感数据与白名单检查、可恢复源码提交。首页排序既有失败对照修改前证据记录；一次通过不消除旧问题，不跳过测试或伪装通过。
+D0–D5 已完成；真实数据迁移、2026-11-28 异机备份和独立恢复均有报告。SQLite 一致性快照、浏览器成功导出和私密配置分别保护。Git 不保护正式数据；代码回退与数据库恢复需要成套匹配。
 
-## ADR-023：版本化发布和数据库兼容门控
+精简技术验收通过，不等于本轮全量业务测试全部重跑。跨浏览器真实导入、旧 SW 退役和 D6 清理按用户决定暂缓。D 阶段编号用于本次工程组织，不是长期程序模块或以后每次更新都必须重复的审批流程。
 
-Git验收引用→受控检出/发布白名单→SHA256和测试证据→主控批准→production。运行载荷只进入app，实例数据/配置独立保护，不复制整个repository、不用/MIR删除实例额外文件。
+ADR-018 全历史功能留 main、ADR-019 旧 Dev/Beta/Stable 改名路线已被当前工程根与核心范围取代；共用源码/独立数据原则保留。ADR-020 各设备认证独立、保护原仓库身份仍有效。
 
-发布manifest记录源码引用、检出规则、逐文件摘要、实例布局契约、已审迁移目标及实际测试；部署记录另外保存批准/目标路径/前后状态。设计见[RELEASE_MANIFEST](RELEASE_MANIFEST.md)，D0不实现部署工具或真实manifest。
-
-D1若新增0056之后的迁移，D5“仅0056”的旧结论必须按实际图重审。不能在新核心源码下盲目运行全部migrate，连带删除未批准的业务数据；也不能删历史迁移、fake或手改记录使状态看似一致。正式代码、模型、批准的数据库状态必须共同验收。
-
-## 授权路线及依赖
-
-D0文档固化→D1分批产品收敛→D2受审可恢复Git基线→D3独立实例准备→D4备份解耦准备与验证→D5维护窗口内接管数据/批准迁移和版本→D6旧项目退出→E正式验收。各阶段授权独立，不自动跨阶段。
-
-D4与D5有切换依赖：新实例未接管前旧数据来源仍需保护；D4可先完成路径/工具适配和隔离恢复验证，真实备份来源的最终切换必须与D5协调，不提前停掉旧保护或同时把两个实例称为正式权威。D6只在新实例及恢复验收通过后另行审批。
-
-截至D0，B4验证的旧正式库为0055、两个退役表0行、0053已应用；0056未正式执行。未来使用这些结论前必须重核当前摘要、侧车、源码与计划，漂移即停止。
-
-## 配置、备份与恢复原则
-
-正式实例密钥要持久且来源明确，不随意换原SECRET_KEY，不用测试密钥。配置不入Git/产物/普通日志；密钥变更有独立影响与授权，文档不授权读取或输出实际值。
-
-SQLite采用一致性快照；数据库、浏览器成功导出、配置/密钥及附件分别保护。浏览器页面关闭后没有成功导出就不能声称数据最新。外部统一备份与项目内部导出分别核验，旧备份保留。
-
-启动与迁移分离，启动失败不自动重建库。代码回滚不等于数据库恢复；反向DeleteModel/RunPython可能不恢复数据。正式恢复先保护失败后新增数据，成套匹配代码/库/配置，另获授权。
-
-## 历史决策关系
-
-- ADR-018“全部历史功能留在main”被ADR-022的核心产品范围取代；原始内容保存在历史工程报告和D0修改前证据中，不在当前规则重复作为有效要求。
-- ADR-019的双发行版/旧Dev-Beta-Stable目录说明不再定义当前V1.0范围或正式路径；共用源码、独立数据和双交付原则保留，新增发行/环境建设另批审批。
-- ADR-020提交身份隐私原则保留：已验收仓库身份不变、各设备认证独立、不共享私钥。D0不修改任何Git配置。
-
-仍待实施：核心收敛、稳定提交/分支、实例/浏览器路径适配、备份解耦、正式迁移、恢复和运行验收。桌面安装包、容器入口、签名/更新/CI等没有因文档产生。
+证据见工程根 reports/d5-cutover-20261128/report.json、reports/acceptance-20261128/focused-131247-141068.json。历史报告保留当时状态，不用旧“尚未接管”推翻当前事实。

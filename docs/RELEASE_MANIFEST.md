@@ -1,89 +1,35 @@
-# BBLife 发布清单与部署manifest设计
+# BBLife 发布清单与部署记录
 
-依据：BBLIFE-2.5.5-ENGINEERING-V2，2026-11-27。状态：D0设计，不是实际发布manifest、Schema程序或部署工具。未生成产品版本、提交、标签、发布包或production文件。
+设计依据：2026-11-27 工程V2；状态同步：2026-11-28。设计已在本次真实接管中使用，不再描述为“没有实际 manifest”。这不等于已经提供通用自动部署工具或完整 Schema 校验器。
 
-## 1. 三类记录分开
+## 三类记录
 
-| 记录 | 来源/建议位置 | 用途 |
-| --- | --- | --- |
-| 源码审查清单 | D2工程reports | 全候选路径、用途、旧/新摘要、敏感信息和差异审查，不能当删除脚本 |
-| release-manifest.json | 从验收Git版本生成，连同发布记录保存 | 绑定源码引用、检出规则、运行载荷、逐文件SHA256、迁移/测试和批准证据 |
-| deployment.json | D3/D5后production/releases/明确版本子目录及工程reports | 绑定该实例实际部署前后状态、配置/数据路径、迁移授权、备份与验收 |
+- 源码审查清单：reports 中的范围、差异、敏感信息与白名单审查，不是删除脚本。
+- release-manifest.json：绑定受审 Git 提交、检出规则、运行文件、字节数、SHA256、迁移契约和验证依据。
+- deployment.json：绑定具体实例根、配置来源路径、数据路径、保护备份、实际部署/迁移/启动结果。
 
-规则设计文件可入Git；含真实实例运行信息的部署/恢复记录不反向提交Git。密钥、密码、会话、私人正文及真实.env内容从不进入普通manifest；不记录密钥值或以其摘要代替安全配置管理。
+规则与设计可入 Git；本机部署记录、私密配置与真实数据不反向提交。记录配置来源路径即可，绝不记录密钥值或密钥摘要、密码、会话或私人正文。
 
-## 2. 源版本及文件契约
+## 当前落地
 
-1. source_commit必须是已验收且可恢复的真实Git引用，不能填当前HEAD而实际部署未提交补丁；工作区差异须先在D2审核并获准提交。
-2. 记录Git树标识、检出属性/换行策略、源相对路径、发布相对路径、字节数、SHA256及用途。索引和检出字节可能不同，明确比较口径；二进制保持原字节。
-3. 只收录批准运行文件；测试与工程文档可存在源码审查清单，但是否进入app载荷必须显式声明。全部历史迁移作为源码链保留，不能为精简发布删历史节点。
-4. 所有路径是清单根内相对路径；拒绝绝对路径、..、重复/大小写冲突、符号链接/重解析点和目标逃逸，遇未知项停止。发布不把仓库根/生产根做镜像删除。
-5. app载荷禁止.git、venv、真实.env、数据库/侧车、浏览器数据、日志、附件/用户文件和备份。示例配置也审查内容，不能机械依后缀认定安全。
-6. 不依赖审查目录的临时Python脚本补齐产品；从Git检出和声明构建环境可重建同一运行载荷。发布元数据不使用尚未确定的SemVer/标签冒充正式版本。
+production/releases/active.json 指向 bblife-core-7e281cc7-20261128；对应子目录保存 release-manifest.json、deployment.json 和浏览器提取回执。当前提交7e281cc7f96995d5f1af16f3687d18c417f70ab0，清单包含250个运行文件（受审源码及生成静态资源），core迁移0058。未来发布以实际 active.json 为准，不复用本次固定文件数量。
 
-## 3. release manifest字段
+本次源文件按原始 Git blob 字节构建，生成静态资源另记录；工作区行尾与发布字节可能不同，比较时遵循声明的口径，不把换行变化误判为功能修改。
 
-| 字段 | 含义/校验 |
-| --- | --- |
-| manifest_version / kind | 格式版本与记录类型，示例不等于实际已发布格式 |
-| release_id / product_version | 主控验收的唯一标识；版本来源规则在D2确认 |
-| source.commit / tree / dirty | 精确受审引用及可恢复树，正式交付dirty必须false |
-| checkout | Git属性/换行、工具环境及生成规则 |
-| files | 审批过的源→app相对路径、用途、字节、实际SHA256 |
-| instance_layout_version | production布局契约版本；不能替代代码路径适配验收 |
-| migration_contract | 发布含有哪些节点、允许起点、**本次批准目标**及数据影响审批；包含文件不代表允许执行 |
-| verification | Python/JS/浏览器等实际运行数、失败/跳过、版本和不可变证据引用；旧结果注明历史 |
-| approvals | 源码/运行载荷/数据库/配置/启动/回退的审查记录，不能由工具自填授权 |
-| artifact_integrity | 清单/载荷摘要及保存方式；不能在清单中自引用自身SHA造成循环 |
+## 文件与迁移契约
 
-下例只是字段形状，占位值禁止用于部署；没有实际生产路径、源码哈希或执行许可：
+source.commit/tree 必须来自受审可恢复 Git 状态，不能填 HEAD 却部署未提交补丁。files 记录相对 source/target、role、bytes、sha256。未来发布保持同等可追溯性，不能只写“已复制”。
 
-```json
-{
-  "manifest_version": 1,
-  "kind": "release-design-example",
-  "example_only": true,
-  "release_id": "<approved-release-id>",
-  "source": {
-    "commit": "<verified-full-commit>",
-    "tree": "<verified-tree>",
-    "dirty": false
-  },
-  "checkout": {"policy": "<approved-checkout-rules>"},
-  "files": [
-    {
-      "source": "manage.py",
-      "target": "app/manage.py",
-      "role": "runtime",
-      "bytes": 0,
-      "sha256": "<observed-file-sha256>"
-    }
-  ],
-  "instance_layout_version": "<approved-layout-version>",
-  "migration_contract": {
-    "allowed_start": ["<verified-current-leaf>"],
-    "approved_targets": ["<explicitly-approved-target>"],
-    "approval_record": "<database-approval-record>"
-  },
-  "verification": {"evidence": ["<actual-test-report>"]},
-  "approvals": ["<review-record>"]
-}
-```
+路径必须位于声明根内，拒绝绝对路径、..、重复或大小写冲突、链接/重解析点与路径逃逸。运行载荷排除 .git、venv、真实 .env、数据库/侧车、浏览器资料、日志、附件/备份；历史迁移完整保留。
 
-0056以后如D1增加迁移，重新计算迁移契约和D5影响，不把“发布包有该文件”理解为数据删除获准。现有B4仅0056的基线在源码/数据变化后不能直接复用。
+迁移契约声明实际允许起点、批准目标和数据影响。文件存在不意味着允许执行，不能把旧“只0056”计划用于0058或以后版本；不 fake、不手改记录、不盲目 migrate。
 
-## 4. 部署manifest字段
+## 发布与恢复保护
 
-部署记录至少包含：目标实例根及app根、release-manifest摘要与来源commit、部署文件实际摘要/结果、配置来源**路径或受控标识**（无内容）、唯一数据库绝对路径、批准维护窗口/迁移目标、迁移前后节点及完整性/聚合保护、保护备份标识与摘要、启动入口/退出码/授权验收、异常/回退记录。
+受审源码 → Git基线 → 白名单/敏感检查 → 相关验证 → 具体发布计划 → 保护与批准迁移 → 发布/校验/启动 → 新证据。
 
-实例保护集合固定包括 `.env`、`.venv/`、`data/`、`.browser-backups/`、`logs/`、`releases/` 及识别出的其他用户资料。应用清单不对其执行复制、覆盖或删除。未列入清单的现存app文件先登记，不默认清理；必要退役有独立批准清单。
+app 以外的 .env、.venv、data、.browser-backups、logs、releases、本机说明和手册均不被源码同步覆盖或清理；未知现存文件先登记，不默认删除。不得整个 repository 覆盖 production 或使用 /MIR。
 
-数据库摘要仅在一致性状态下取证；活跃WAL时主文件摘要不代表完整数据库。备份摘要、正式库摘要和逻辑数据比对分开记录，不强求SQLite backup API输出与源主文件逐字节相同。不得把SQL或页面正文写入普通部署日志。
+数据库快照摘要与逻辑数据验证分别记录；活跃 WAL 时主文件摘要不是完整业务状态。SQLite backup API 输出也不必与源主文件逐字节一致。清单本身不自引用其 SHA，清单摘要存于外部 active/deployment 记录。
 
-## 5. 发布/接管门控
-
-受审源码→Git可恢复基线→隔离检出/白名单与敏感检查→Python/JS/浏览器验证→主控批准发布清单→新实例配置/备份验证→批准维护窗口及具体数据库计划→逐文件部署/数据接管→正式验收。
-
-启动入口与迁移入口分离。普通启动拒绝缺配置/缺库/版本歧义，不安装依赖、migrate或建库。真实操作只能在相应D阶段授权后实施，manifest本身不是自动执行许可。
-
-出现摘要不符、来源不明、未知链接、路径冲突、迁移图不同或测试失败，停止对应步骤保留现场；不以重试覆盖、Git reset、fake或自动恢复解决。D0没有实现自动部署程序/JSON Schema验证器，也没有对production执行任何操作。
+异常即停止并保护现场，不自动升级、建库、覆盖恢复。回滚须匹配程序、库、配置及必要浏览器状态，先保护回滚前新增数据。旧报告原文不改，后续结果新增记录。
