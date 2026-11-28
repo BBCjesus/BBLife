@@ -29,8 +29,8 @@
 ## Git、main 与发布
 
 - 保留根提交 `fe4ca15cbffe819bb23f248b87b941932c2e8749`，不 reset、覆盖工作区、重写历史或清理已验收未提交成果。
-- main 的正式职责是经过验收的 V1.0 核心产品；当前根基线及工作区尚未完成核心范围收敛。已验收 HabitLog/B2 修复在未提交工作区，不能从当前 HEAD 导出覆盖它们。
-- develop 在 D2 产品基线验收及获准后建立，负责日常集成；feature/* 承载独立任务；release/* 用于冻结验收。分支不等于实例，不自动触发部署。
+- main 的正式职责是经过验收的 V1.0 核心产品；本地与 GitHub main 已落地核心基线 932e7a98，包含 HabitLog/B2/D0/D1 成果；原根历史保留。D3 改动当前在 develop 工作区，须验收后提交，不能以旧 main 覆盖未提交适配。
+- develop 已在 D2 基线之后按 D3 授权建立，负责日常集成；feature/* 承载独立任务；release/* 用于冻结验收。分支不等于实例，不自动触发部署。
 - Git 提交、分支、合并、标签、GitHub 认证、远程创建与推送分别按授权执行；不得 git add . 代替逐项审查，不自动推送。保留已验收仓库身份，设备认证独立，不共享私钥。
 - main 准入：核心范围明确、无新增已知回归、Python/JavaScript/必要浏览器结果清楚、模型与迁移一致、无真实配置/数据/venv、提交可追溯且可从 Git 重建发布清单。
 - 既有首页排序失败保留修改前对照与复现记录；一次通过不等于修复，不跳过或改断言伪装通过。既有问题须单独登记并在产品验收中明确处理。
@@ -38,8 +38,8 @@
 
 ## 实例、配置与备份
 
-- production 目标布局：app/、.venv/、.env、data/db.sqlite3、.browser-backups/、logs/、releases/。D0 只固化文档，不创建目录或配置。
-- 当前源码 BASE_DIR 指向 app 根；外置 `.env` 需明确 `BBLIFE_ENV_FILE`，正式数据库需明确绝对 `DJANGO_DATABASE_PATH`。根级浏览器备份及日志适配尚未实施，不能凭文档宣称已支持。
+- production 目标布局：app/、.venv/、.env、data/db.sqlite3、.browser-backups/、logs/、releases/。D3 已准备目录、独立 venv 与空密钥 .env.example；真实 .env、数据库及源码发布仍待后续批准。
+- 当前源码 BASE_DIR 指向 app 根；外置 `.env` 需明确 `BBLIFE_ENV_FILE`，正式数据库需明确绝对 `DJANGO_DATABASE_PATH`。D3 已新增 DJANGO_BROWSER_BACKUP_ROOT 绝对路径支持和正式启动生命周期日志；production 目前只有环境骨架，尚未部署 app 或接管真实配置/数据库。
 - 正式启动与迁移入口必须分离；启动失败不自动建库、migrate、安装依赖或修复。现有开发启动器会迁移，旧恢复脚本会覆盖数据库，不得当正式安全入口或只读检查运行。
 - 原正式 SECRET_KEY 不随意更换，不用测试密钥；真实来源不明则停止配置操作，不输出密钥或凭据。环境文件/真实配置永不入 Git。
 - 正式环境 .venv 的创建或验证在 D3 获准后进行；不能直接移动/复制旧虚拟环境便宣称可用。旧 .venv 仍有外部备份依赖，保持原样。

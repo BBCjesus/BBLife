@@ -34,6 +34,12 @@ if database_path is not None and (not database_path.strip() or not Path(database
     raise ImproperlyConfigured("DJANGO_DATABASE_PATH must be an absolute path.")
 DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3",
                          "NAME": Path(database_path) if database_path else BASE_DIR / "db.sqlite3"}}
+backup_root = runtime.get("DJANGO_BROWSER_BACKUP_ROOT")
+if backup_root is not None and (not backup_root.strip() or not Path(backup_root).is_absolute()):
+    raise ImproperlyConfigured("DJANGO_BROWSER_BACKUP_ROOT must be an absolute path.")
+BROWSER_BACKUP_ROOT = Path(backup_root) if backup_root is not None else None
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},

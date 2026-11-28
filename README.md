@@ -28,13 +28,13 @@ TimeLog、PeriodReview、生活中心及已确认退出的小插件、UserSettin
 
 ## 当前状态与下一步
 
-- 仓库根提交 fe4ca15cbffe819bb23f248b87b941932c2e8749 保留。HabitLog 修复、B2 模型退役和0056在未提交候选中；直接导出当前HEAD会遗漏它们。
+- 仓库根提交 fe4ca15cbffe819bb23f248b87b941932c2e8749 保留。HabitLog 修复、B2 模型退役、0056及D1收敛已进入核心基线932e7a98；develop工作区的D3适配尚待验收与提交。
 - 正式旧库的 B4 已验证状态是0055、两个退役表各0条；正式0056尚未执行。维护窗口、配置、代码/数据配套和执行授权均须再次确认。
-- D0 文档固化与 D1.3 核心源码收敛已完成；D2 稳定 Git 基线正在审查，尚未提交。D3环境建设、D4备份解耦、D5数据接管、D6旧环境退出及E正式验收仍待逐阶段批准。
+- D0 文档固化与 D1.3 核心源码收敛已完成；D2 核心 Git 基线 932e7a98 已提交并上传私有 GitHub 仓库。D3 已按批准范围准备独立环境及启动适配，待验收；D4备份解耦、D5数据接管、D6旧环境退出及E正式验收仍待逐阶段批准。
 - 候选保留13个核心模型，新增0057/0058退役迁移；空库重建和虚构旧结构升级已验证。正式数据库迁移须按实际起点另行批准，不能沿用“仅0056”清单。历史工程报告保留原文。
 - 工作台目标在同优先级、同创建时间时，以主键倒序稳定排序。固定并列时间戳测试已先复现失败，修复后3项定向测试通过；按用户批准未重跑全量。D1.3原有99/100结果保留，不改写为本轮全量通过。
 
-截至本次审查，没有建立production、启动正式实例、创建Git提交/分支、修改外部备份系统或迁移正式库。隔离虚构环境的测试与临时浏览器验证已有独立记录。
+production现已准备目录骨架及独立环境，尚未部署源码或接管真实配置/数据库，未启动正式实例。核心基线已提交上传，develop已建立；外部备份系统与正式库均未改变。隔离虚构验证单独记录。
 
 ## 配置与运行边界
 
@@ -42,9 +42,9 @@ TimeLog、PeriodReview、生活中心及已确认退出的小插件、UserSettin
 
 当前配置实现可通过进程变量 `BBLIFE_ENV_FILE` 指定已存在的绝对配置文件，通过 `DJANGO_DATABASE_PATH` 指定绝对数据库路径。进程环境优先于选定文件，空环境变量也优先；程序不自动生成或轮换密钥。配置缺失/空密钥会拒绝启动。
 
-当前允许的文件项为 DJANGO_SECRET_KEY、DJANGO_DEBUG、DJANGO_ALLOWED_HOSTS、DJANGO_TIME_ZONE、DJANGO_DATABASE_PATH；一行KEY=VALUE，支持整行注释和成对引号，不执行Shell或变量展开。真实配置与Git隔离，示例空值不能上线。
+当前允许的文件项为 DJANGO_SECRET_KEY、DJANGO_DEBUG、DJANGO_ALLOWED_HOSTS、DJANGO_TIME_ZONE、DJANGO_DATABASE_PATH、DJANGO_BROWSER_BACKUP_ROOT；一行KEY=VALUE，支持整行注释和成对引号，不执行Shell或变量展开。真实配置与Git隔离，示例空值不能上线。
 
-**当前BASE_DIR仍是源码根。** 将源码放到production/app后，必须在D3明确选中production/.env和production/data/db.sqlite3；缺省app/.env、app/db.sqlite3不是正式路径契约。浏览器导出目前也随BASE_DIR，production根级导出和日志适配尚未实施，D3需先出差异再验证，不凭文档认定已经可用。
+**当前BASE_DIR仍是源码根。** 将源码放到production/app后，必须在D3明确选中production/.env和production/data/db.sqlite3；缺省app/.env、app/db.sqlite3不是正式路径契约。浏览器导出可通过 DJANGO_BROWSER_BACKUP_ROOT 外置，未设置时仍随 BASE_DIR。D3 新增正式启动入口及生命周期日志；production 当前只有环境骨架和模板，app、真实配置与数据库仍待验收版本发布及后续接管。详见部署文档 D3 节。
 
 同一实例升级不随意更换原SECRET_KEY，不复用测试密钥；来源未知则停止配置接管。正式环境的独立venv在D3获准后创建或验证，不直接移动旧venv。旧venv仍被外部手动备份入口引用，保持原样直到D4/D6批准。
 

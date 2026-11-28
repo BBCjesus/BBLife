@@ -28,7 +28,7 @@ def browser_backup(request):
             raise ValueError('reason')
     except (ValueError, TypeError, KeyError, AttributeError):
         return JsonResponse({'error': 'invalid_browser_backup'}, status=400)
-    root = Path(settings.BASE_DIR) / '.browser-backups'
+    root = Path(settings.BROWSER_BACKUP_ROOT) if settings.BROWSER_BACKUP_ROOT is not None else Path(settings.BASE_DIR) / '.browser-backups'
     profile = snapshot['profile']
     directory = root / f'user-{request.user.pk}' / profile
     for component in (root, directory.parent, directory):

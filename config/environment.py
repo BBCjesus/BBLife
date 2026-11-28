@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 
 KEYS = {"DJANGO_SECRET_KEY", "DJANGO_DEBUG", "DJANGO_ALLOWED_HOSTS",
-        "DJANGO_TIME_ZONE", "DJANGO_DATABASE_PATH"}
+        "DJANGO_TIME_ZONE", "DJANGO_DATABASE_PATH", "DJANGO_BROWSER_BACKUP_ROOT"}
 
 def load_runtime_config(base_dir, environ=None):
     env = os.environ if environ is None else environ

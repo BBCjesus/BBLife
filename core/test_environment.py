@@ -23,6 +23,12 @@ class EnvironmentConfigTests(unittest.TestCase):
     def test_explicit_file_is_absolute_and_existing(self):
         with self.assertRaises(ValueError):
             load_runtime_config(".", {"BBLIFE_ENV_FILE": "relative.env"})
+    def test_absolute_browser_export_root_is_loaded(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / ".env").write_text("DJANGO_BROWSER_BACKUP_ROOT=" + str(root / "exports") + "\n", encoding="utf-8")
+            self.assertEqual(load_runtime_config(root, {})["DJANGO_BROWSER_BACKUP_ROOT"], str(root / "exports"))
+
     def test_missing_default_file_has_no_generated_secret(self):
         with tempfile.TemporaryDirectory() as folder:
             self.assertNotIn("DJANGO_SECRET_KEY", load_runtime_config(folder, {}))

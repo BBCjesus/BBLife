@@ -69,6 +69,13 @@ class CoreBrowserBackupTests(TestCase):
         self.assertFalse(list(Path(self.temp.name).rglob('.incomplete-*')))
         for file in files: self.assertEqual(json.loads(file.read_text('utf-8'))['snapshot'],self.s)
 
+    def test_explicit_backup_root_does_not_write_under_app(self):
+        root = Path(self.temp.name) / "exports"
+        with override_settings(BROWSER_BACKUP_ROOT=root):
+            self.assertEqual(self.post().status_code, 200)
+        self.assertEqual(len(list(root.rglob("*.json"))), 1)
+        self.assertFalse((Path(self.temp.name) / ".browser-backups").exists())
+
     def test_invalid_account_key_legacy_data_and_identity_are_rejected(self):
         for field,value in [('account','foreign'),('profile','invalid'),('tab','invalid'),('indexedDB',{})]:
             bad=copy.deepcopy(self.s); bad[field]=value

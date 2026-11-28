@@ -2,6 +2,16 @@
 
 依据：BBLIFE-2.5.5-ENGINEERING-V2，2026-11-27。production目录目标已确认；D0不创建环境、配置、服务或数据，不代表以下部署能力已经实现。
 
+## D3 当前准备状态（2026-11-28）
+
+正式目录骨架、独立虚拟环境与空密钥配置模板已准备；app 尚未部署、真实 .env 与数据库尚未接管，不能作为现用实例启动。
+
+受审的新入口是 `scripts/start_production.py --instance-root H:/Engineering/BBLife/production`；增加 `--check` 只读校验，不监听端口。该脚本仅允许 instance/app 内的发布源码，显式选择根级 .env、data/db.sqlite3、.browser-backups；要求 DEBUG=0、loopback 主机及已收集的 app/staticfiles。数据库不存在或迁移集合与发行源码不符即拒绝，绝不 migrate、建库或安装依赖。生产未接管时预检拒绝是预期结果。
+
+Waitress 仅监听 127.0.0.1，WhiteNoise 从 app/staticfiles 提供静态资源（包含 Django admin 资源）。Windows 依赖及下载哈希固定于 requirements-windows.lock，可用独立 venv 的 pip install --require-hashes -r requirements-windows.lock 重建；正式发布准备需在受控环境执行 collectstatic；不得从当前未提交工作区部署。生命周期日志写入 production/logs/startup.log，不记录配置值或业务正文，不创建后台服务。
+
+新增可选配置 DJANGO_BROWSER_BACKUP_ROOT（绝对路径）；普通开发未设置时仍使用 BASE_DIR/.browser-backups。正式入口强制其为 production/.browser-backups。真实密钥延续和数据库迁移仍属 D5，外部备份切换仍属 D4/D5；旧开发启动及恢复脚本不用于正式实例。下文 D0 表格保留为实施前差距记录，上述已实现项以本节为准。
+
 ## 唯一正式实例
 
 正式目标是 `H:/Engineering/BBLife/production`，不是源码仓库，也不是旧项目改名目录。repository为唯一Git权威，普通测试在test-environment使用虚构数据，protected-backups和reports分别保存恢复保护与工程记录。
