@@ -1,5 +1,7 @@
 # BBLife Architecture V1.0
 
+本分支新增独立Docker验证方案：Gunicorn TLS → 现有WhiteNoise/Django/core → 独立SQLite，配置与持久数据分离。Windows继续为正式环境，无同步或双模式客户端。详见[自托管说明](SELF_HOSTED.md)，实际验收状态以部署记录为准。
+
 长期决策依据：2026-11-27 BBLIFE-2.5.5-ENGINEERING-V2。实施状态同步：2026-11-28。架构版本不是软件标签，也不表示未来交付能力已经实现。
 
 ## 产品和运行机制

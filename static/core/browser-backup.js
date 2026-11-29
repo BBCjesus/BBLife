@@ -62,9 +62,9 @@
     const headers = { 'Content-Type': 'application/json' };
     if (csrf) headers['X-CSRFToken'] = csrf;
     const response = await fetch(endpoint, { method: 'POST', credentials: 'same-origin', headers, body });
-    if (!response.ok || response.redirected) throw new Error(`本机备份写入失败（${response.status}），请确认登录及后台版本`);
+    if (!response.ok || response.redirected) throw new Error(`应用后台导出失败（${response.status}），请确认登录及后台版本`);
     const result = await response.json();
-    if (!result.ok) throw new Error('本机未确认浏览器备份成功');
+    if (!result.ok) throw new Error('应用后台未确认浏览器导出成功');
     return result;
   }
   async function flush() {
@@ -72,7 +72,7 @@
     busy = true;
     try {
       await send(await capture());
-      message(`浏览器数据已导出到本机：${new Date().toLocaleString()}。尚不代表已备份到小米。`);
+      message(`浏览器数据已导出到应用后台：${new Date().toLocaleString()}。尚不代表已完成独立备份。`);
     } catch (_) {
       message('浏览器数据导出失败。请检查登录和应用后台；本次不能算作成功备份。');
     } finally { busy = false; }
@@ -157,7 +157,7 @@
         throw error;
       }
       try { await send(await capture(), 'manual'); }
-      catch (_) { alert('浏览器数据已恢复，但恢复后的本机导出失败。恢复前副本已保留，请检查后台后重新导出。'); }
+      catch (_) { alert('浏览器数据已恢复，但恢复后的后台导出失败。恢复前副本已保留，请检查后台后重新导出。'); }
       location.reload();
     } finally { busy = false; }
   }
@@ -167,10 +167,10 @@
       panel.style.cssText = 'max-width:640px;padding:24px;border-radius:12px;line-height:1.7';
       const title = document.createElement('h2'); title.textContent = '浏览器数据备份'; panel.append(title);
       const info = document.createElement('p');
-      info.textContent = '页面打开时自动导出到本机。包含支持的业务记录、草稿和偏好，不含登录凭据及 API 密钥。多个浏览器资料和标签页分别保存；关闭页面后保留最后成功导出的版本。恢复前请关闭其他标签页。';
+      info.textContent = '页面打开时自动导出到应用后台。包含支持的业务记录、草稿和偏好，不含登录凭据及 API 密钥。多个浏览器资料和标签页分别保存；关闭页面后保留最后成功导出的版本。恢复前请关闭其他标签页。';
       panel.append(info); status = document.createElement('p'); status.setAttribute('role', 'status'); panel.append(status);
       function button(text, handler) { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.style.margin = '4px'; b.onclick = handler; panel.append(b); }
-      button('立即导出到本机', flush);
+      button('立即导出到应用后台', flush);
       button('下载浏览器备份', async () => { try { download(await capture()); } catch (_) { message('读取浏览器数据失败，未生成备份'); } });
       const input = document.createElement('input'); input.type = 'file'; input.accept = '.json,application/json'; input.hidden = true;
       input.onchange = async () => { const file = input.files[0]; input.value = ''; if (file) try { await importFile(file); } catch (_) { message('恢复失败；请检查文件、存储空间和后台，恢复前副本已在写入成功时保留。'); } };

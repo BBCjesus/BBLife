@@ -1,5 +1,7 @@
 # BBLife 项目协作约定
 
+本feature分支增加小米Docker独立验证入口，见docs/SELF_HOSTED.md。Windows仍为正式权威；不导入正式数据，不自动合并/发布或接入既有监控。原repository的三份未提交备份文档更新不在本分支，后续合并须保留。Server使用config.server_settings；Windows默认入口与迁移不变。
+
 适用 `H:/Engineering/BBLife/repository`。长期架构依据为 2026-11-27 BBLIFE-2.5.5-ENGINEERING-V2；当前状态同步于 2026-11-28。用户当前明确指令优先于历史文档；已有具体授权持续有效，小型低风险改动不重复申请确认，工具审批仍须遵守。
 
 ## 接手时先读

@@ -1,5 +1,7 @@
 # BBLife V1.0
 
+小米独立自托管验证方案见 [SELF_HOSTED](docs/SELF_HOSTED.md)。Windows仍为正式环境；此分支不迁移正式数据、不实施同步，实际部署状态另看发布记录。
+
 Local-first 的个人目标与行动管理系统。使用 Django 5.2、SQLite、Django Templates 和原生 JavaScript/CSS，围绕目标、阶段计划、任务、习惯、日历、Blackboard 与日/周复盘工作。不开放公开注册，不接入外部 AI 服务。
 
 ## 当前状态（2026-11-28）
