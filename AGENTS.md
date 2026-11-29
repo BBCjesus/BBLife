@@ -2,6 +2,8 @@
 
 本feature分支增加小米Docker独立验证入口，见docs/SELF_HOSTED.md。Windows仍为正式权威；不导入正式数据，不自动合并/发布或接入既有监控。原repository的三份未提交备份文档更新不在本分支，后续合并须保留。Server使用config.server_settings；Windows默认入口与迁移不变。
 
+2026-11-29小米虚构数据技术验收已通过，运行源码0f532c4，入口https://192.168.5.13:8441；后续文档HEAD不是运行镜像。独立恢复容器已停止；验证实例restart=no，无新增定时或监控。真实浏览器交互待用户试用，长期运行与合并另行决定。备份及验收回执见docs/SELF_HOSTED.md，既有Windows正式数据不迁移。
+
 适用 `H:/Engineering/BBLife/repository`。长期架构依据为 2026-11-27 BBLIFE-2.5.5-ENGINEERING-V2；当前状态同步于 2026-11-28。用户当前明确指令优先于历史文档；已有具体授权持续有效，小型低风险改动不重复申请确认，工具审批仍须遵守。
 
 ## 接手时先读

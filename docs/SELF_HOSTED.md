@@ -77,7 +77,13 @@ python3 /srv/docker/apps/bblife-validation/source/deploy/restore_verify.py \
 
 新增测试覆盖缺配置/缺库拒绝、路径/DEBUG/Host/配置冲突、HTTPS Cookie、CSRF、无ORM健康检查、损坏/越界恢复拒绝。复用现有访问控制、核心流程、HabitLog备注安全、浏览器导出及Windows启动契约测试，测试库固定为内存虚构库。另以真实HTTPS请求验证核心读写、容器重建、一次一致性备份及独立恢复。
 
-初次部署实际结果由部署目录的独立报告补充，不把本手册方案视为已通过。用户真实浏览器试用与技术验收分别记录。
+2026-11-29技术验收：实际运行源码`0f532c40fec5ed37e0df02ff64108f5c794d84aa`，镜像`bblife:validation-0f532c40fec5`。此后的文档提交不代表镜像更新。Linux虚构库103项、Windows启动/配置13项、浏览器导出JS29项检查通过。真实HTTPS请求验证独立登录、Secure/HttpOnly Cookie、CSRF拒绝、静态资源、九类核心记录、浏览器导出接口与两路并发写入；容器重建后账号和记录保留。
+
+一致性备份批次为`/data/backup/bblife-validation/2026-11-29/114605-929661`；13个文件在全新`/data/docker/bblife-validation/restore-check-20261129-114659`恢复，数据库完整性、外键、迁移、登录、核心页面及虚构记录通过。恢复容器已停止，原验证实例保持healthy。完整回执：服务器`/srv/docker/apps/bblife-validation/validation-report.json`，本机`C:/Users/Lenovo/Documents/ChatGPT/小米工作站/bblife-deployment-20261129/validation-report.json`。
+
+Lenovo当前用户已信任专用CA；Edge确认登录页正常打开。内置浏览器不接受该用户CA，未绕过警告。用户真实浏览器登录、编辑与自动导出仍待试用，不能把HTTPS程序测试描述为全部浏览器交互通过。Django部署检查仅有预期HSTS警告W004：验证阶段保留可撤销证书信任，不启用HSTS；其余部署检查通过。
+
+Windows便捷入口：`C:/Users/Lenovo/Documents/ChatGPT/小米工作站/Open-BBLife-Xiaomi.cmd`，测试用户名`bblife-test`。脚本按提示复制独立测试密码、打开页面、清空该密码；本机副本使用当前用户DPAPI及新受限目录保护，不在聊天显示密码。撤销信任入口为同目录`Remove-BBLife-Validation-CA.ps1`，不会自动执行。不要在验证实例输入正式私人资料。
 
 回滚优先停止新增验证容器并保留实例、镜像与备份现场；无需更改Windows或现有小米服务。按发布记录选回匹配镜像/配置/数据库，先在新恢复目录验证。证书信任可按本机撤销入口移除。目录、容器、网络、镜像和历史备份删除需另列具体目标获准，不自动清理。
 
