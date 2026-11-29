@@ -12,6 +12,7 @@ COPY --chown=1000:1000 core/ core/
 COPY --chown=1000:1000 templates/ templates/
 COPY --chown=1000:1000 static/ static/
 COPY --chown=1000:1000 deploy/ deploy/
+COPY --chown=1000:1000 scripts/extract_core_browser_backup.py scripts/
 RUN mkdir staticfiles && chown 1000:1000 staticfiles
 USER 1000:1000
 RUN DJANGO_SECRET_KEY=synthetic-static-build-only-not-a-runtime-secret DJANGO_DEBUG=0 python -B manage.py collectstatic --noinput --verbosity 0

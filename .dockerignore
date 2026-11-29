@@ -12,6 +12,8 @@
 !static/**
 !deploy/
 !deploy/**
+!scripts/
+!scripts/extract_core_browser_backup.py
 **/__pycache__
 **/*.pyc
 **/.env*
