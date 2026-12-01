@@ -8,7 +8,7 @@ Git 接入、核心产品收敛、独立运行环境、真实数据迁移、备�
 
 当前已部署源码提交为 `7e281cc7f96995d5f1af16f3687d18c417f70ab0`，发布标识为 `bblife-core-7e281cc7-20261128`，core 迁移节点为 `0058_retire_legacy_domains`。源码文档提交不会自动改变正式运行版本。以后以 `production/releases/active.json` 和对应发布清单核实实际部署版本，不把此处日期快照当永久状态。
 
-截至精简验收，main、develop 及本地 origin 跟踪引用处于上述基线；仓库当时干净。当前工作区是否干净、提交是否已推送，应通过 git status 和远端同步结果核实。私有远端为 <https://github.com/BBCjesus/BBLife>；跟踪引用只代表上次同步状态。
+2026-11-28 精简验收时，main、当时的 develop 及本地 origin 跟踪引用处于上述基线；仓库当时干净。2026-12-01 起，main 为唯一长期分支，不再维护 develop。当前工作区是否干净、提交是否已推送，应通过 git status 和远端同步结果核实。私有远端为 <https://github.com/BBCjesus/BBLife>；跟踪引用只代表上次同步状态。
 
 ## 目录职责
 
@@ -36,7 +36,7 @@ PowerShell 只读预检：
 
 ## 开发、发布与备份
 
-在 repository 的 develop 修改；在 test-environment 使用明确隔离的配置和虚构数据测试；验收后合入 main，再按发布清单部署 app。Git 分支不是运行环境，push 不会部署生产。历史迁移保留；正式迁移和覆盖恢复须有具体数据影响、保护与授权。
+从 main 创建临时 feature/* 或 fix/* 分支，按需使用独立 worktree；在 test-environment 使用明确隔离的配置和虚构数据测试；验收后按授权合入 main，再按发布清单单独授权部署 app。Git 分支不是运行环境，push 不会部署生产。历史迁移保留；正式迁移和覆盖恢复须有具体数据影响、保护与授权。
 
 SQLite 使用 backup API 等一致性快照。外部项目备份已指向 production，并完成 2026-11-28 批次的独立恢复校验。浏览器导出、数据库和私密配置分别保护；Git 不备份业务数据。外部项目周备份为周日 20:00，成功以回执为准，不保证每次计划自动成功。
 

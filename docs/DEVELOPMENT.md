@@ -1,6 +1,6 @@
 # BBLife 开发、Git 与验证
 
-状态同步：2026-11-28。Git 接入与正式迁移已完成，开发流程不再等待 D2/D3 建设。规则与 [AGENTS](../AGENTS.md) 一致；具体动作仍以用户授权为准。
+开发流程同步：2026-12-01；迁移状态记录：2026-11-28。Git 接入与正式迁移已完成，开发流程不再等待 D2/D3 建设。规则与 [AGENTS](../AGENTS.md) 一致；具体动作仍以用户授权为准。
 
 ## 开发与测试位置
 
@@ -14,16 +14,21 @@ config 管配置与路由；core 管模型、视图、表单、服务、后台�
 Set-Location 'H:\Engineering\BBLife\repository'
 git status
 git branch -vv
-git switch develop
-git pull --ff-only origin develop
-# 修改并完成相关检查后，替换下面的示例文件路径。
+git fetch origin
+# 比较本地与远端；有分叉先说明，不直接 pull。
+git rev-list --left-right --count main...origin/main
+# 基线明确且工作区适合切换时，替换下面的任务名。
+git switch -c feature/任务名 main
+# 需要并行隔离时，改用以下命令，不切换现有工作区：
+# git worktree add -b feature/任务名 '明确的独立目录' main
+# 修改并完成相关检查后，仅在获得提交授权时执行：
 git add -- '实际修改的相对路径'
 git diff --cached
 git commit -m '说明问题与修改结果'
-git push origin develop
+# 验收后按授权合入 main；推送及正式部署分别按授权执行。
 ```
 
-工作区不干净时先处理已有修改，不强行切换、拉取或覆盖。main 稳定发布；develop 日常集成；feature/* 单任务；release/* 在需要冻结验收同时继续开发时使用，不预建无用分支。分支不等于运行实例，push 不部署生产。
+工作区不干净时保留已有修改，优先按需使用独立 worktree，不强行切换、拉取或覆盖。main 为唯一长期分支；feature/* 或 fix/* 处理单个任务，验证后按授权合回 main。不再维护 develop，不预建集成或发布分支。已有适用任务分支/worktree 优先复用；合并后清理本地或远端分支须有具体授权，不连带删除 worktree 或文件。分支不等于运行实例，push 不部署生产。
 
 保留根提交 fe4ca15cbffe819bb23f248b87b941932c2e8749 和历史。不强推、不 reset --hard、不自动 git add .、不修改全局认证。远端为 BBCjesus/BBLife 私有仓库；本地 origin 引用只代表最近同步状态。
 
@@ -41,7 +46,7 @@ main 要求范围明确、无新增已知回归、相关测试清楚、模型/�
 
 ## 发布与数据变更
 
-验收 develop 后按获准流程合 main；从受审提交按白名单构建 app 和 collectstatic，记录清单、迁移契约和验证。真实发布需保护当前版本、数据与配置并明确维护窗口；没有通用的一键自动部署链路。
+任务分支验收后按获准流程合 main；从受审提交按白名单构建 app 和 collectstatic，记录清单、迁移契约和验证。真实发布需保护当前版本、数据与配置并明确维护窗口；没有通用的一键自动部署链路。
 
 不整仓覆盖生产，不动 .env、data、.venv、.browser-backups、logs、releases 或本机手册。模型变化新增迁移，不改历史节点，不 fake、不手改 django_migrations。正式结构迁移、数据删除/覆盖、版本回退按实际影响确认，不拿本页当执行许可。
 

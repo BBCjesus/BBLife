@@ -24,7 +24,7 @@ Local-first 的目标与行动管理系统；目标、阶段计划、任务、�
 
 已批准退役功能/模型及 tool_order 已退出新版，历史迁移完整保留；原库不删除。保护 HabitLog.note/notes、Task 两个时间字段和 BlackboardNote、用户隔离与核心关系。Blackboard 不属于退役 BB NOTES。
 
-main 是稳定发布基线；develop 日常集成；feature/* 和 release/* 按需。原根提交及历史保留。D1/D2 收敛与已知排序修复已实施，不再描述为未提交候选。
+2026-12-01 起，main 是唯一长期分支和稳定发布基线；任务从 main 创建临时 feature/* 或 fix/* 分支，按需使用独立 worktree，验证后按授权合回 main。不再维护 develop，以减少当前个人开发流程的分支同步成本。原根提交及历史保留。D1/D2 收敛与已知排序修复已实施，不再描述为未提交候选。
 
 ## ADR-023：版本化发布与数据兼容
 
