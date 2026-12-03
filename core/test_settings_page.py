@@ -1,0 +1,46 @@
+"""Focused settings navigation, release information and form continuity."""
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+
+from config.version import VERSION
+from .models import UserSetting
+
+
+class SettingsPageTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username='settings-preview-owner')
+        self.client.force_login(self.user)
+
+    def test_categories_release_information_and_existing_controls(self):
+        response = self.client.get(reverse('settings'))
+        for section in ('account', 'appearance', 'workspace', 'data', 'about'):
+            self.assertContains(response, f'data-settings-tab="{section}"')
+            self.assertContains(response, f'data-settings-panel="{section}"')
+        for text in (VERSION, '完整备份', '查看备份步骤', '导入备份', '查看导入步骤',
+                     '首发草案', 'ZPL-2.1', '联系我们', '网站：待定',
+                     'mailto:bbchaos@yeah.net', 'https://github.com/BBCjesus/BBLife',
+                     'id="layout-settings-form"', 'data-sortable-list="dashboard_order"'):
+            self.assertContains(response, text)
+        self.assertNotContains(response, 'settings-grid')
+        self.assertNotContains(response, '/settings/domains/')
+
+    def test_theme_save_returns_to_appearance(self):
+        response = self.client.post(reverse('settings'),
+                                    {'action': 'theme', 'theme': 'light', 'settings_section': 'appearance'})
+        self.assertEqual(response.url, reverse('settings') + '#appearance')
+        self.assertEqual(UserSetting.objects.get(user=self.user).theme, 'light')
+
+    def test_layout_save_returns_to_workspace_and_keeps_visibility_and_widths(self):
+        response = self.client.post(reverse('settings'), {'action': 'layout', 'settings_section': 'workspace',
+            'navigation_order': 'tasks,today', 'dashboard_order': 'blackboard,stats',
+            'dashboard_visible': ['blackboard'], 'dashboard_width_blackboard': 'full'})
+        self.assertEqual(response.url, reverse('settings') + '#workspace')
+        setting = UserSetting.objects.get(user=self.user)
+        self.assertTrue(setting.navigation_order.startswith('tasks,today'))
+        self.assertEqual(setting.dashboard_visible, 'blackboard')
+        self.assertIn('"blackboard": "full"', setting.dashboard_widths)
+
+    def test_unknown_post_does_not_redirect_to_untrusted_section(self):
+        response = self.client.post(reverse('settings'), {'settings_section': '//example.invalid'})
+        self.assertEqual(response.url, reverse('settings'))

@@ -436,16 +436,9 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 function initBlackboardResize(editor) {
-  const storageKey = "bblife:blackboard-size:v2";
-  const legacyStorageKey = "bblife:blackboard-size:v1";
-
-  try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) || localStorage.getItem(legacyStorageKey) || "null");
-    if (saved && Number.isFinite(saved.width) && Number.isFinite(saved.height)) {
-      if (localStorage.getItem(storageKey)) editor.style.width = `${saved.width}px`;
-      editor.style.height = `${saved.height}px`;
-    }
-  } catch (_) {}
+  const sizes = window.bblifeEditorSizes.values;
+  if (sizes['blackboard-width']) editor.style.width = `${sizes['blackboard-width']}px`;
+  if (sizes['blackboard-height']) editor.style.height = `${sizes['blackboard-height']}px`;
 
   let pointerStart = null;
   editor.addEventListener("pointerdown", () => {
@@ -456,9 +449,7 @@ function initBlackboardResize(editor) {
     const changed = Math.abs(editor.offsetWidth - pointerStart.width) > 1 || Math.abs(editor.offsetHeight - pointerStart.height) > 1;
     pointerStart = null;
     if (!changed) return;
-    try {
-      localStorage.setItem(storageKey, JSON.stringify({ width: editor.offsetWidth, height: editor.offsetHeight }));
-    } catch (_) {}
+    window.bblifeEditorSizes.save({'blackboard-width': editor.offsetWidth, 'blackboard-height': editor.offsetHeight}, editor);
   });
 }
 
@@ -799,13 +790,8 @@ function syncReviewEditor(editor, textarea) {
 }
 
 function initReviewResize(editor, sizeKey) {
-  const key = `bblife:review-height:${sizeKey}`;
-  try {
-    const savedHeight = Number(window.localStorage.getItem(key));
-    if (Number.isFinite(savedHeight) && savedHeight >= 150) {
-      editor.style.height = `${savedHeight}px`;
-    }
-  } catch (_) {}
+  const savedHeight = window.bblifeEditorSizes.values[sizeKey];
+  if (savedHeight) editor.style.height = `${savedHeight}px`;
 
   const wrapper = document.createElement("div");
   wrapper.className = "review-resize-wrap";
@@ -826,7 +812,7 @@ function initReviewResize(editor, sizeKey) {
   handle.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     startY = event.clientY;
-    startHeight = wrapper.getBoundingClientRect().height;
+    startHeight = editor.offsetHeight;
     resizing = true;
     handle.setPointerCapture(event.pointerId);
   });
@@ -838,8 +824,8 @@ function initReviewResize(editor, sizeKey) {
   const finishResize = () => {
     if (!resizing) return;
     resizing = false;
-    const height = Math.round(wrapper.getBoundingClientRect().height);
-    try { window.localStorage.setItem(key, String(height)); } catch (_) {}
+    const height = editor.offsetHeight;
+    window.bblifeEditorSizes.save({[sizeKey]: height}, editor);
   };
   handle.addEventListener("pointerup", finishResize);
   handle.addEventListener("pointercancel", finishResize);

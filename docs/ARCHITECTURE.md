@@ -1,5 +1,7 @@
 # BBLife Architecture V1.0
 
+首发精简（2026-12-02）：用户已决定整体退出领域。当前源码移除 Domain 及目标/任务领域外键，新增0059_retire_domains；历史迁移保留，当前为12个核心模型。虚构数据迁移与相关业务定向验证通过，未迁移或部署production。详情见 `WINDOWS_FIRST_RELEASE.md`。
+
 长期决策依据：2026-11-27 BBLIFE-2.5.5-ENGINEERING-V2。实施状态同步：2026-11-28。架构版本不是软件标签，也不表示未来交付能力已经实现。
 
 ## 产品和运行机制
@@ -20,7 +22,7 @@ Local-first 的目标与行动管理系统；目标、阶段计划、任务、�
 
 ## ADR-022：核心 main 与分阶段退役
 
-13 个核心模型：Domain、Project、Task、TimeBlock、CalendarEvent、Habit、HabitLog、DailyReview、WeeklyReview、WeeklyFocusTask、WeeklyFreeDay、UserSetting、BlackboardNote。
+当前源码12个核心模型：Project、Task、TimeBlock、CalendarEvent、Habit、HabitLog、DailyReview、WeeklyReview、WeeklyFocusTask、WeeklyFreeDay、UserSetting、BlackboardNote。已部署0058版本的历史模型数量不同，不能混为一谈。
 
 已批准退役功能/模型及 tool_order 已退出新版，历史迁移完整保留；原库不删除。保护 HabitLog.note/notes、Task 两个时间字段和 BlackboardNote、用户隔离与核心关系。Blackboard 不属于退役 BB NOTES。
 

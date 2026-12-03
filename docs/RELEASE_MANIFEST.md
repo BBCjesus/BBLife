@@ -1,5 +1,11 @@
 # BBLife 发布清单与部署记录
 
+Windows 首发载荷待核对（2026-12-03）：新布局的程序与数据分开。运行程序至少需包含 `manage.py`、完整 `config/`（含 `local_selection.py`）与 `core/`（含迁移、备份/恢复及发行信息）、所用 `templates/`、`scripts/start_local.py`、`scripts/start_production.py`、`scripts/backup_windows.py`、根级 `LICENSE.txt` 及收集后的 `staticfiles/`；构建输入以 `requirements-windows.lock` 锁定。`%LOCALAPPDATA%/BBLife-active.json` 是当前电脑的启动目录选择记录，不是业务备份内容。当前 `static/core/licenses/` 只有六份本地许可文本，Waitress、WhiteNoise 及 Python 本身的随包许可仍须封包时核对。此为清单待办，尚未生成受审载荷或逐文件 SHA256。
+
+设置与许可载荷补充（2026-12-02）：未来运行白名单应包含根级 LICENSE.txt（设置页读取）、core/release_info.py、static/core/settings.css/settings.js 及 static/core/licenses。当前LICENSE为按用户要求整理的首发草案，封包前须最终确认；完整第三方许可及Python/静态依赖版权以实际载荷核对，不能只带在线链接后宣称离线许可齐全。没有在本轮生成或发布载荷。
+
+首发源码准备补充（2026-12-02）：`config/version.py` 当前为 `1.0.0-dev`，不是受审公开发布版本或 Git 来源证明。完整备份的实例/工具版本与迁移清单、更新候选的 `update.json` 只证明数据准备过程，不替代本页运行载荷、提交、逐文件摘要和实际部署记录。手动更新准备工具不复制或切换正式 app，未来发行仍须明确受审来源与载荷安装步骤。
+
 设计依据：2026-11-27 工程V2；状态同步：2026-11-28。设计已在本次真实接管中使用，不再描述为“没有实际 manifest”。这不等于已经提供通用自动部署工具或完整 Schema 校验器。
 
 ## 三类记录

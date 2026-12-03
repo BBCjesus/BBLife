@@ -161,3 +161,17 @@ body[data-theme="light"] .calendar-event-chip{background:#edf3eb}
 .review-calendar-picker{position:relative}.review-calendar-picker>summary{list-style:none;cursor:pointer}.review-calendar-picker>summary::-webkit-details-marker{display:none}.review-calendar-popover{position:absolute;right:0;top:calc(100% + 8px);width:340px;max-width:calc(100vw - 36px);padding:16px;background:var(--panel);border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 30px #0002;z-index:20}.review-calendar-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.review-calendar-table{display:grid;grid-template-columns:32px repeat(7,minmax(0,1fr));gap:3px;text-align:center;align-items:center;font-size:13px;margin-bottom:12px}.review-calendar-table>span,.review-calendar-table>a{display:flex;align-items:center;justify-content:center;min-height:32px;border-radius:5px}.review-calendar-table>.review-week-number,.review-calendar-table>.review-week-heading{border-right:1px solid var(--border);border-radius:0;color:var(--muted);font-size:11px}.review-calendar-date.outside-month{opacity:.35}.review-calendar-table>a:hover,.review-calendar-table>a:focus-visible{background:var(--panel2);outline:1px solid var(--green)}.review-calendar-table>.selected-date,.review-calendar-table>.selected-week{background:var(--green);color:var(--accent-ink)}.review-calendar-date.is-today{box-shadow:inset 0 0 0 1px var(--green)}
 
 .review-calendar-table>a{position:relative}.review-written-dot{position:absolute;bottom:2px;left:calc(50% - 2px);width:4px;height:4px;border-radius:50%;background:currentColor}
+
+/* Account appearance: custom icons retain their original colors. */
+body[data-custom-habit-icon] .dashboard-habit-toggle .check.checked::after{background-image:var(--habit-mark);filter:none;mix-blend-mode:normal;width:100%;height:100%;top:50%}.brand>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.page-heading h1{overflow-wrap:anywhere}
+
+/* Theme-aware green actions; completed habits keep their pale fill. */
+:root{--action-bg:#c6decb;--action-hover:#b5d3bc;--action-border:#b9d3c0;--action-text:#294a35;--habit-fill:#b7d4bf;--action-secondary:#edf5ef;--action-secondary-hover:#dfede3;--action-secondary-border:#d5e5d9;--action-hover-border:#a3c6ad}
+body[data-theme] .button,body[data-theme] .sort-button{background:var(--action-secondary);border-color:var(--action-secondary-border);color:var(--action-text)}
+body[data-theme] .button:hover,body[data-theme] .sort-button:hover{background:var(--action-secondary-hover);border-color:var(--action-border)}
+body[data-theme] .button.primary{background:var(--action-bg);border-color:var(--action-border);color:var(--action-text)}
+body[data-theme] .button.primary:hover{background:var(--action-hover);border-color:var(--action-hover-border)}
+body[data-theme] .check.checked{background:var(--habit-fill);border-color:var(--habit-fill)}
+body[data-theme] .button.blackboard-delete{color:var(--red)}
+
+body[data-theme="charcoal"]{--action-bg:#355d46;--action-hover:#416d52;--action-border:#497459;--action-hover-border:#5b8569;--action-text:#edf6ef;--action-secondary:#20392b;--action-secondary-hover:#294735;--action-secondary-border:#36513f}

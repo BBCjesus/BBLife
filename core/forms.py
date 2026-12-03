@@ -1,9 +1,33 @@
 from datetime import timedelta
 from django import forms
+from django.contrib.auth.forms import UserCreationForm
 from django.utils import timezone
-from .models import Task, Project, Habit, DailyReview, WeeklyReview, WeeklyFocusTask, Domain, TimeBlock, CalendarEvent
+from .models import Task, Project, Habit, DailyReview, WeeklyReview, WeeklyFocusTask, TimeBlock, CalendarEvent, UserSetting
+from .appearance import normalize_icon
 
 from .rich_text import REVIEW_HTML_PREFIX, clean_review_value, review_rich_html, rich_text_to_plain
+
+class FirstAccountForm(UserCreationForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs['class'] = 'input'
+
+
+class AdditionalAccountForm(FirstAccountForm):
+    current_password = forms.CharField(label='当前账户密码', widget=forms.PasswordInput(
+        attrs={'autocomplete': 'current-password'}), help_text='确认你当前登录账户的密码后，创建新账户。')
+
+    def __init__(self, user, *args, **kwargs):
+        self.current_user = user
+        super().__init__(*args, **kwargs)
+
+    def clean_current_password(self):
+        value = self.cleaned_data['current_password']
+        if not self.current_user.check_password(value):
+            raise forms.ValidationError('当前账户密码不正确。')
+        return value
+
 
 class StyledModelForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
@@ -19,11 +43,58 @@ class TaskNameTextarea(forms.Textarea):
         return value.replace("\r\n", "\n").replace("\r", "\n")
 
 
+class AppearanceForm(StyledModelForm):
+    brand_upload = forms.FileField(label='品牌图标', required=False)
+    habit_upload = forms.FileField(label='习惯打卡图标', required=False)
+    reset_brand = forms.BooleanField(label='恢复默认图标', required=False)
+    reset_habit = forms.BooleanField(label='恢复默认图标', required=False)
+
+    class Meta:
+        model = UserSetting
+        fields = ['display_name', 'dashboard_tagline']
+        labels = {'display_name': '应用名称', 'dashboard_tagline': '工作台标语'}
+        widgets = {'display_name': forms.TextInput(attrs={'placeholder': 'BB Life'}),
+                   'dashboard_tagline': forms.TextInput(attrs={'placeholder': '今天，向前一步。'})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ('brand_upload', 'habit_upload'):
+            self.fields[name].widget.attrs['accept'] = 'image/png,image/jpeg,image/webp'
+        for name in ('reset_brand', 'reset_habit'):
+            self.fields[name].widget.attrs.pop('class', None)
+
+    def clean_brand_upload(self):
+        value = self.cleaned_data['brand_upload']
+        return normalize_icon(value) if value else ''
+
+    def clean_habit_upload(self):
+        value = self.cleaned_data['habit_upload']
+        return normalize_icon(value) if value else ''
+
+    def clean(self):
+        cleaned = super().clean()
+        for kind in ('brand', 'habit'):
+            if cleaned.get(kind + '_upload') and cleaned.get('reset_' + kind):
+                self.add_error(kind + '_upload', '上传新图片和恢复默认，请选择一种。')
+        return cleaned
+
+    def save(self, commit=True):
+        setting = super().save(commit=False)
+        for kind in ('brand', 'habit'):
+            if self.cleaned_data.get('reset_' + kind):
+                setattr(setting, kind + '_icon', '')
+            elif self.cleaned_data.get(kind + '_upload'):
+                setattr(setting, kind + '_icon', self.cleaned_data[kind + '_upload'])
+        if commit:
+            setting.save()
+        return setting
+
+
 class TaskForm(StyledModelForm):
     class Meta:
         model = Task
-        fields = ["name", "weekly_plan", "project", "domain", "start_time", "end_time", "estimated_minutes", "actual_minutes", "priority", "status", "notes"]
-        labels = {"name": "任务名称", "weekly_plan": "所属周计划（可选）", "project": "所属目标（可选）", "domain": "所属领域", "start_time": "开始时间（可选）", "end_time": "结束时间（可选）", "estimated_minutes": "预计耗时（分钟）", "actual_minutes": "实际耗时（分钟）", "priority": "优先级", "status": "状态", "notes": "备注"}
+        fields = ["name", "weekly_plan", "project", "start_time", "end_time", "estimated_minutes", "actual_minutes", "priority", "status", "notes"]
+        labels = {"name": "任务名称", "weekly_plan": "所属周计划（可选）", "project": "所属目标（可选）", "start_time": "开始时间（可选）", "end_time": "结束时间（可选）", "estimated_minutes": "预计耗时（分钟）", "actual_minutes": "实际耗时（分钟）", "priority": "优先级", "status": "状态", "notes": "备注"}
         widgets = {
             "name": TaskNameTextarea(attrs={"rows": 2, "data-task-name": ""}),
             "start_time": forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}),
@@ -41,7 +112,6 @@ class TaskForm(StyledModelForm):
             weekly_plans = weekly_plans.exclude(status=WeeklyFocusTask.Status.DONE)
         self.fields["project"].queryset = projects
         self.fields["project"].help_text = "任务可以同时关联周计划和长期目标；若周计划已关联目标，这里需选择同一个目标。"
-        self.fields["domain"].queryset = Domain.objects.filter(user=user)
         self.fields["weekly_plan"].queryset = weekly_plans.select_related("weekly_review").order_by("-weekly_review__week_start", "name")
         self.fields["weekly_plan"].label_from_instance = lambda item: f"{item.weekly_review.week_start:%m-%d} · {item.name}" + (f" · {item.project.name}" if item.project_id else "")
         self.fields["weekly_plan"].help_text = "留空即可创建独立任务。"
@@ -64,8 +134,8 @@ class TaskForm(StyledModelForm):
 class ProjectForm(StyledModelForm):
     class Meta:
         model = Project
-        fields = ["name", "domain", "description", "desired_outcome", "start_date", "target_date", "priority", "status", "stage_goals", "notes"]
-        labels = {"name": "长期目标名称", "domain": "所属领域", "description": "目标描述", "desired_outcome": "目标成果", "start_date": "开始日期与时间（可选）", "target_date": "目标日期与时间（可选）", "priority": "优先级", "status": "目标状态", "stage_goals": "阶段里程碑", "notes": "备注"}
+        fields = ["name", "description", "desired_outcome", "start_date", "target_date", "priority", "status", "stage_goals", "notes"]
+        labels = {"name": "长期目标名称", "description": "目标描述", "desired_outcome": "目标成果", "start_date": "开始日期与时间（可选）", "target_date": "目标日期与时间（可选）", "priority": "优先级", "status": "目标状态", "stage_goals": "阶段里程碑", "notes": "备注"}
         widgets = {"start_date": forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}), "target_date": forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}), "description": forms.Textarea(attrs={"rows": 3}), "desired_outcome": forms.Textarea(attrs={"rows": 3}), "stage_goals": forms.Textarea(attrs={"rows": 3}), "notes": forms.Textarea(attrs={"rows": 2})}
     def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
@@ -74,7 +144,6 @@ class ProjectForm(StyledModelForm):
         if not self.instance.pk:
             self.fields["priority"].initial = Project.Priority.NORMAL
             self.fields["status"].initial = Project.Status.DOING
-        self.fields["domain"].queryset = Domain.objects.filter(user=user)
         for name in ("start_date", "target_date"):
             self.fields[name].input_formats = ["%Y-%m-%dT%H:%M"]
 
@@ -132,12 +201,6 @@ class WeeklyReviewForm(ReviewForm):
             "next_week": "下周任务",
         }
         widgets = {name: ReviewTextarea(attrs={"rows": 8, "data-review-size": f"weekly-{name}"}) for name in ("wins", "habit_summary", "project_progress", "reflection", "next_week")}
-
-class DomainForm(StyledModelForm):
-    class Meta:
-        model = Domain
-        fields = ["name", "description"]
-        widgets = {"description": forms.Textarea(attrs={"rows": 2})}
 
 class TimeBlockForm(StyledModelForm):
     class Meta:

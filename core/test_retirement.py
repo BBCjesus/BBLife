@@ -11,13 +11,13 @@ from .models import BlackboardNote, DailyReview, HabitLog, Task, WeeklyFocusTask
 
 class RetirementContractTests(TestCase):
     def test_retired_models_and_admin_registrations_are_absent(self):
-        for name in ('TimeLog', 'PeriodReview', 'CustomExerciseType', 'ExerciseCategory', 'ExerciseLog', 'FatLossDay', 'FatLossMeasurement', 'FatLossPlan', 'FatLossWeek', 'FinanceBalanceSnapshot', 'FinanceDebt', 'FinanceIncome', 'FinanceMonthlyExpense', 'FinanceNetWorth', 'GardenCare', 'GardenIssue', 'GardenIssueUpdate', 'GardenLog', 'GardenPot', 'MealEntry', 'NotesLibrary', 'SmokingRoomState'):
+        for name in ('Domain', 'TimeLog', 'PeriodReview', 'CustomExerciseType', 'ExerciseCategory', 'ExerciseLog', 'FatLossDay', 'FatLossMeasurement', 'FatLossPlan', 'FatLossWeek', 'FinanceBalanceSnapshot', 'FinanceDebt', 'FinanceIncome', 'FinanceMonthlyExpense', 'FinanceNetWorth', 'GardenCare', 'GardenIssue', 'GardenIssueUpdate', 'GardenLog', 'GardenPot', 'MealEntry', 'NotesLibrary', 'SmokingRoomState'):
             with self.subTest(model=name):
                 with self.assertRaises(LookupError):
                     apps.get_model("core", name)
         registered = {model._meta.model_name for model in admin.site._registry if model._meta.app_label == "core"}
         self.assertEqual(registered, {
-            "domain", "project", "task", "timeblock", "calendarevent", "habit", "habitlog",
+            "project", "task", "timeblock", "calendarevent", "habit", "habitlog",
             "dailyreview", "weeklyreview", "usersetting",
         })
 

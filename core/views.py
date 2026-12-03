@@ -1,22 +1,30 @@
 import calendar
 import json
 import re
+from pathlib import Path
 from uuid import uuid4
 from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
 from django.contrib import messages
-from django.contrib.auth import authenticate, login, logout
+from django.conf import settings
+from django.contrib.auth import authenticate, get_user_model, login, logout, update_session_auth_hash
+from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.decorators import login_required
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.db.models import Case, Count, F, IntegerField, Q, Value, When
+from django.db import OperationalError, transaction
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from .forms import TaskForm, ProjectForm, HabitForm, HabitCreateForm, DailyReviewForm, WeeklyReviewForm, WeeklyFocusTaskForm, DomainForm, TimeBlockForm, CalendarEventForm
-from .models import Task, Project, Habit, HabitLog, DailyReview, WeeklyReview, WeeklyFocusTask, Domain, TimeBlock, WeeklyFreeDay, UserSetting, BlackboardNote, CalendarEvent
+from django.views.decorators.http import require_http_methods
+from .forms import AdditionalAccountForm, AppearanceForm, FirstAccountForm
+from .forms import TaskForm, ProjectForm, HabitForm, HabitCreateForm, DailyReviewForm, WeeklyReviewForm, WeeklyFocusTaskForm, TimeBlockForm, CalendarEventForm
+from .models import Task, Project, Habit, HabitLog, DailyReview, WeeklyReview, WeeklyFocusTask, TimeBlock, WeeklyFreeDay, UserSetting, BlackboardNote, CalendarEvent
 from .rich_text import review_rich_html, rich_text_to_plain, sanitize_rich_text
 from .review_calendar import review_calendar
+from config.version import VERSION
+from .release_info import FEEDBACK_EMAIL, GITHUB_URL, LICENSE_TEXT, THIRD_PARTY_COMPONENTS
 from .ui import DASHBOARD_ITEMS, NAV_ITEMS, normalize_order, normalize_selection, visible_ids
 
 REMINDER_DAY_CHOICES = tuple((days, "到期当天" if days == 0 else f"提前 {days} 天") for days in range(31))
@@ -39,6 +47,7 @@ def _safe_blackboard_content(content):
 
 def login_view(request):
     if request.user.is_authenticated: return redirect("today")
+    if not get_user_model().objects.exists(): return redirect("first_account")
     error = ""
     if request.method == "POST":
         user = authenticate(request, username=request.POST.get("username", ""), password=request.POST.get("password", ""))
@@ -56,6 +65,55 @@ def logout_view(request):
     if request.method != "POST": return HttpResponseForbidden("请通过表单提交退出请求。")
     logout(request)
     return redirect("login")
+
+@require_http_methods(['GET', 'POST'])
+def first_account(request):
+    if get_user_model().objects.exists():
+        return redirect('today' if request.user.is_authenticated else 'login')
+    form = FirstAccountForm(request.POST if request.method == 'POST' else None)
+    if request.method == 'POST' and form.is_valid():
+        try:
+            with transaction.atomic():
+                # Recheck inside the SQLite transaction: a stale page cannot create account two.
+                if get_user_model().objects.exists():
+                    return redirect('login')
+                user = form.save()
+                UserSetting.objects.create(user=user)
+        except OperationalError:
+            form.add_error(None, '暂时无法创建账户，请稍后重试；若其他页面已完成建号，请返回登录。')
+            return render(request, 'registration/first_account.html', {'form': form}, status=503)
+        login(request, user)
+        return redirect('today')
+    return render(request, 'registration/first_account.html', {'form': form})
+
+
+@login_required
+@require_http_methods(['GET', 'POST'])
+def account_create(request):
+    form = AdditionalAccountForm(request.user, request.POST if request.method == 'POST' else None)
+    if request.method == 'POST' and form.is_valid():
+        with transaction.atomic():
+            user = form.save()
+            UserSetting.objects.create(user=user)
+        messages.success(request, '新本地账户已创建。当前仍登录原账户；退出后可使用新账户登录。')
+        return redirect('settings')
+    return render(request, 'core/form_page.html', {'form': form, 'title': '创建另一个本地账户',
+                                                  'submit_label': '创建账户', 'back_url': 'settings'})
+
+
+@login_required
+@require_http_methods(['GET', 'POST'])
+def password_change(request):
+    form = PasswordChangeForm(request.user, request.POST if request.method == 'POST' else None)
+    for field in form.fields.values():
+        field.widget.attrs['class'] = 'input'
+    if request.method == 'POST' and form.is_valid():
+        user = form.save()
+        update_session_auth_hash(request, user)
+        messages.success(request, '密码已修改，当前会话保持登录。')
+        return redirect('settings')
+    return render(request, 'core/form_page.html', {'form': form, 'title': '修改密码', 'back_url': 'settings'})
+
 
 def _week_start(day): return day - timedelta(days=day.weekday())
 def _day_label(day): return ["周一", "周二", "周三", "周四", "周五", "周六", "周日"][day.weekday()]
@@ -654,7 +712,7 @@ def tasks(request):
         item = form.save(commit=False); item.user = request.user
         item.completed_at = timezone.now() if item.status == Task.Status.DONE else None
         item.save(); messages.success(request, "任务已创建。"); return redirect("tasks")
-    qs = Task.objects.filter(user=request.user).select_related("project", "domain", "weekly_plan__project", "weekly_plan__weekly_review").annotate(
+    qs = Task.objects.filter(user=request.user).select_related("project", "weekly_plan__project", "weekly_plan__weekly_review").annotate(
         priority_rank=Case(
             When(priority=Task.Priority.TOP, then=Value(0)),
             When(priority=Task.Priority.HIGH, then=Value(1)),
@@ -727,7 +785,7 @@ def projects(request):
     priority_filter = request.GET.get("priority", "all")
     priority_values = {value for value, _label in Project.Priority.choices}
     if priority_filter not in {"all", *priority_values}: priority_filter = "all"
-    items = list(Project.objects.filter(user=request.user).select_related("domain").annotate(
+    items = list(Project.objects.filter(user=request.user).annotate(
         priority_rank=Case(
             When(priority=Project.Priority.TOP, then=Value(0)),
             When(priority=Project.Priority.HIGH, then=Value(1)),
@@ -969,14 +1027,45 @@ def weekly_review(request):
     return render(request, "core/weekly_review.html", context)
 
 @login_required
+@require_http_methods(["POST"])
+def editor_sizes(request):
+    allowed = {"blackboard-width", "blackboard-height", "daily-completed", "daily-problem",
+               "daily-next_step", "weekly-wins", "weekly-habit_summary", "weekly-project_progress",
+               "weekly-reflection", "weekly-next_week"}
+    try:
+        raw = request.read(2049)
+        if len(raw) > 2048:
+            raise ValueError
+        changes = json.loads(raw)
+        if not isinstance(changes, dict) or not changes or not changes.keys() <= allowed:
+            raise ValueError
+        if any(type(value) is not int or not 150 <= value <= 4096 for value in changes.values()):
+            raise ValueError
+    except (ValueError, UnicodeError, TypeError):
+        return JsonResponse({"ok": False}, status=400)
+    with transaction.atomic():
+        setting, _ = UserSetting.objects.select_for_update().get_or_create(user=request.user)
+        setting.editor_sizes = {**setting.editor_sizes, **changes}
+        setting.save(update_fields=["editor_sizes"])
+    return JsonResponse({"ok": True})
+
+
+@login_required
 def settings_page(request):
     setting, _ = UserSetting.objects.get_or_create(user=request.user)
+    appearance_form = AppearanceForm(instance=setting)
     if request.method == "POST":
         action = request.POST.get("action")
         if action == "theme":
             theme = request.POST.get("theme", "")
             if theme in dict(UserSetting.Theme.choices):
                 setting.theme = theme; setting.save(update_fields=["theme"]); messages.success(request, "界面主题已保存。")
+        elif action == 'appearance':
+            appearance_form = AppearanceForm(request.POST, request.FILES, instance=setting)
+            if appearance_form.is_valid():
+                appearance_form.save()
+                messages.success(request, '个性化外观已保存。')
+                return redirect(reverse('settings') + '#appearance')
         elif action == "layout":
             setting.navigation_order = ",".join(normalize_order(request.POST.get("navigation_order", ""), NAV_ITEMS))
             setting.dashboard_order = ",".join(normalize_order(request.POST.get("dashboard_order", ""), DASHBOARD_ITEMS))
@@ -989,7 +1078,11 @@ def settings_page(request):
             setting.dashboard_widths = json.dumps(widths)
             setting.save(update_fields=["navigation_order", "dashboard_order", "dashboard_visible", "dashboard_widths"])
             messages.success(request, "工作台顺序已保存。")
-        return redirect("settings")
+        if action != 'appearance':
+            section = request.POST.get('settings_section')
+            if section and section == {'theme': 'appearance', 'layout': 'workspace'}.get(action):
+                return redirect(reverse('settings') + '#' + section)
+            return redirect("settings")
     nav_by_id = {item[0]: item for item in NAV_ITEMS}
     dashboard_by_id = {item[0]: item for item in DASHBOARD_ITEMS}
     navigation_order = normalize_order(setting.navigation_order, NAV_ITEMS)
@@ -997,16 +1090,6 @@ def settings_page(request):
     dashboard_visible = visible_ids(setting.dashboard_visible, DASHBOARD_ITEMS)
     dashboard_widths = normalize_dashboard_widths(setting.dashboard_widths)
     visible_set = set(dashboard_visible)
-    return render(request, "core/settings.html", {"domain_count": Domain.objects.filter(user=request.user).count(), "habit_count": Habit.objects.filter(user=request.user).count(), "setting": setting, "navigation_items": [{"id": key, "label": nav_by_id[key][1]} for key in navigation_order], "dashboard_items": [{"id": key, "label": dashboard_by_id[key][1], "visible": key in visible_set, "width": dashboard_widths.get(key, "full" if key in {"stats", "weekly"} else "half"), "resizable": key not in {"stats", "weekly"}} for key in dashboard_order], "navigation_order": ",".join(navigation_order), "dashboard_order": ",".join(dashboard_order), "dashboard_visible": ",".join(dashboard_visible)})
-
-@login_required
-def domains(request):
-    form = DomainForm(request.POST or None)
-    if request.method == "POST" and form.is_valid(): obj = form.save(commit=False); obj.user = request.user; obj.save(); messages.success(request, "领域已创建。"); return redirect("domains")
-    return render(request, "core/domains.html", {"form": form, "items": Domain.objects.filter(user=request.user)})
-
-@login_required
-def domain_delete(request, pk):
-    item = get_object_or_404(Domain, pk=pk, user=request.user)
-    if request.method == "POST": item.delete(); messages.success(request, "领域已删除，关联长期目标和任务保留。")
-    return redirect("domains")
+    database_path = Path(settings.DATABASES["default"]["NAME"])
+    instance_root = str(database_path.parent.parent) if database_path.name == "db.sqlite3" and database_path.parent.name == "data" else ""
+    return render(request, "core/settings.html", {"appearance_form": appearance_form, "application_version": VERSION, "database_path": str(database_path), "instance_root": instance_root, "preview_mode": getattr(settings, "BBLIFE_PREVIEW", False), "license_text": LICENSE_TEXT, "third_party_components": THIRD_PARTY_COMPONENTS, "feedback_email": FEEDBACK_EMAIL, "github_url": GITHUB_URL, "setting": setting, "navigation_items": [{"id": key, "label": nav_by_id[key][1]} for key in navigation_order], "dashboard_items": [{"id": key, "label": dashboard_by_id[key][1], "visible": key in visible_set, "width": dashboard_widths.get(key, "full" if key in {"stats", "weekly"} else "half"), "resizable": key not in {"stats", "weekly"}} for key in dashboard_order], "navigation_order": ",".join(navigation_order), "dashboard_order": ",".join(dashboard_order), "dashboard_visible": ",".join(dashboard_visible)})

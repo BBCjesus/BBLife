@@ -2,16 +2,6 @@ from django.conf import settings
 from django.db import models
 
 
-class Domain(models.Model):
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="domains")
-    name = models.CharField(max_length=80)
-    description = models.TextField(blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    class Meta:
-        ordering = ["name"]
-        constraints = [models.UniqueConstraint(fields=["user", "name"], name="uniq_domain_user_name")]
-    def __str__(self): return self.name
-
 class Project(models.Model):
     class Priority(models.TextChoices):
         LOW = "low", "低"
@@ -25,7 +15,6 @@ class Project(models.Model):
         CANCELLED = "cancelled", "已取消"
         PAUSED = "paused", "暂停"
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="projects")
-    domain = models.ForeignKey(Domain, null=True, blank=True, on_delete=models.SET_NULL, related_name="projects")
     name = models.CharField(max_length=160)
     description = models.TextField(blank=True)
     desired_outcome = models.TextField(blank=True)
@@ -56,7 +45,6 @@ class Task(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="tasks")
     project = models.ForeignKey(Project, null=True, blank=True, on_delete=models.SET_NULL, related_name="tasks", verbose_name="所属目标")
     weekly_plan = models.ForeignKey("WeeklyFocusTask", null=True, blank=True, on_delete=models.SET_NULL, related_name="tasks", verbose_name="所属周计划")
-    domain = models.ForeignKey(Domain, null=True, blank=True, on_delete=models.SET_NULL, related_name="tasks")
     name = models.CharField(max_length=200)
     start_time = models.DateTimeField(null=True, blank=True, db_index=True)
     end_time = models.DateTimeField(null=True, blank=True)
@@ -232,10 +220,15 @@ class UserSetting(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="life_setting")
     week_starts_monday = models.BooleanField(default=True)
     theme = models.CharField(max_length=12, choices=Theme.choices, default=Theme.CHARCOAL)
+    display_name = models.CharField(max_length=24, blank=True, default='')
+    dashboard_tagline = models.CharField(max_length=80, blank=True, default='')
+    brand_icon = models.TextField(blank=True, default='')
+    habit_icon = models.TextField(blank=True, default='')
     navigation_order = models.CharField(max_length=255, blank=True)
     dashboard_order = models.CharField(max_length=255, blank=True)
     dashboard_visible = models.CharField(max_length=255, default="all", blank=True)
     dashboard_widths = models.TextField(blank=True, default="")
+    editor_sizes = models.JSONField(default=dict, blank=True)
     reminder_days = models.PositiveSmallIntegerField(default=7)
     created_at = models.DateTimeField(auto_now_add=True)
 

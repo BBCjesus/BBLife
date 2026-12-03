@@ -167,7 +167,9 @@
       panel.style.cssText = 'max-width:640px;padding:24px;border-radius:12px;line-height:1.7';
       const title = document.createElement('h2'); title.textContent = '浏览器数据备份'; panel.append(title);
       const info = document.createElement('p');
-      info.textContent = '页面打开时自动导出到本机。包含支持的业务记录、草稿和偏好，不含登录凭据及 API 密钥。多个浏览器资料和标签页分别保存；关闭页面后保留最后成功导出的版本。恢复前请关闭其他标签页。';
+      info.textContent = app === 'bblife'
+        ? '仅备份当前账户的黑板草稿及部分外观偏好，不包含 SQLite 中的目标、任务、习惯、复盘或账户。页面打开时自动导出到本机，关闭后仅保留最后成功导出的版本。完整业务备份请使用独立本机工具；恢复浏览器数据前请关闭其他标签页。'
+        : '页面打开时自动导出到本机。包含支持的业务记录、草稿和偏好，不含登录凭据及 API 密钥。多个浏览器资料和标签页分别保存；关闭页面后保留最后成功导出的版本。恢复前请关闭其他标签页。';
       panel.append(info); status = document.createElement('p'); status.setAttribute('role', 'status'); panel.append(status);
       function button(text, handler) { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.style.margin = '4px'; b.onclick = handler; panel.append(b); }
       button('立即导出到本机', flush);

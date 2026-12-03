@@ -39,6 +39,30 @@ class ProductionPreflightTests(unittest.TestCase):
         with self.assertRaises(StartupError): validate_layout(self.root, self.root / 'repository', {})
         with self.assertRaises(StartupError): validate_layout('relative', self.root / 'app', {})
 
+    def test_separate_program_and_data_layout(self):
+        self.configure()
+        self.database()
+        program_temp = tempfile.TemporaryDirectory(prefix='bblife-program-synthetic-')
+        self.addCleanup(program_temp.cleanup)
+        program = Path(program_temp.name)
+        (program / 'staticfiles').mkdir(parents=True)
+        env_file, database = validate_layout(self.root, program, {}, separate_app=True)
+        self.assertEqual(env_file, self.root / '.env')
+        self.assertEqual(database, self.db)
+        with self.assertRaises(StartupError):
+            validate_layout(self.root, program, {})
+        with self.assertRaises(StartupError):
+            validate_layout(self.root, self.root / 'app', {}, separate_app=True)
+
+    def test_incomplete_or_invalid_receipt_is_rejected(self):
+        self.configure()
+        self.database()
+        for receipt in ('{"status":"incomplete"}', '{invalid', '[]',
+                        '{"status":"complete","application_version":"9.0.0"}'):
+            (self.root / 'initialization.json').write_text(receipt, encoding='utf-8')
+            with self.subTest(receipt=receipt), self.assertRaises(StartupError):
+                validate_layout(self.root, self.root / 'app', {})
+
     def test_wrong_paths_debug_and_nonlocal_hosts_are_rejected(self):
         self.database()
         for changes in [{'DJANGO_DATABASE_PATH': str(self.root / 'other.sqlite3')},

@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
-from .models import BlackboardNote, CalendarEvent, DailyReview, Domain, Habit, HabitLog, Project, Task, TimeBlock, UserSetting, WeeklyFocusTask, WeeklyReview
+from .models import BlackboardNote, CalendarEvent, DailyReview, Habit, HabitLog, Project, Task, TimeBlock, UserSetting, WeeklyFocusTask, WeeklyReview
 
 User = get_user_model()
 
@@ -125,7 +125,7 @@ class LifeOSAccessTests(TestCase):
 
     def test_authenticated_navigation_pages_render(self):
         self.client.force_login(self.user)
-        for name in ("today", "week", "weekly_plan_create", "tasks", "projects", "habits", "reviews", "daily_review", "weekly_review", "settings", "domains", "time_planning", "calendar_event_create"):
+        for name in ("today", "week", "weekly_plan_create", "tasks", "projects", "habits", "reviews", "daily_review", "weekly_review", "settings", "time_planning", "calendar_event_create"):
             with self.subTest(page=name):
                 self.assertEqual(self.client.get(reverse(name)).status_code, 200)
 
@@ -577,7 +577,7 @@ class LifeOSWorkflowTests(TestCase):
         self.assertContains(response, 'type="datetime-local" name="start_date"')
         self.assertContains(response, 'type="datetime-local" name="target_date"')
         self.assertNotContains(response, "关联目标")
-        response = self.client.post(reverse("projects"), {"name": "Project", "domain": "", "description": "", "desired_outcome": "达到长期成果", "start_date": "", "target_date": "", "status": "doing", "stage_goals": "", "notes": ""})
+        response = self.client.post(reverse("projects"), {"name": "Project", "description": "", "desired_outcome": "达到长期成果", "start_date": "", "target_date": "", "status": "doing", "stage_goals": "", "notes": ""})
         self.assertEqual(response.status_code, 302)
         project = Project.objects.get(user=user, name="Project")
         self.assertEqual(project.desired_outcome, "达到长期成果")
@@ -615,7 +615,6 @@ class LifeOSWorkflowTests(TestCase):
         self.client.force_login(user)
         response = self.client.post(reverse("project_edit", args=[project.pk]), {
             "name": project.name,
-            "domain": "",
             "description": project.description,
             "desired_outcome": project.desired_outcome,
             # The browser submits the unchanged values while only editing notes.
@@ -636,7 +635,6 @@ class LifeOSWorkflowTests(TestCase):
         self.assertContains(response, 'type="datetime-local" name="start_date" value="2026-10-01T00:00" class="input"')
         response = self.client.post(reverse("project_edit", args=[project.pk]), {
             "name": project.name,
-            "domain": "",
             "description": project.description,
             "desired_outcome": project.desired_outcome,
             "start_date": "2026-10-15T12:30",
@@ -652,10 +650,8 @@ class LifeOSWorkflowTests(TestCase):
 
     def test_first_admin_gets_seed_data_once(self):
         admin = User.objects.create_superuser(username="owner", password="S3cure-pass-789", email="owner@example.test")
-        self.assertEqual(Domain.objects.filter(user=admin).count(), 4)
         self.assertEqual(Habit.objects.filter(user=admin).count(), 5)
         admin.save()
-        self.assertEqual(Domain.objects.filter(user=admin).count(), 4)
         self.assertEqual(Habit.objects.filter(user=admin).count(), 5)
 
     def test_habit_checkin_and_review_are_persisted(self):
@@ -1079,7 +1075,7 @@ class LifeOSWorkflowTests(TestCase):
         plan = WeeklyFocusTask.objects.create(user=user, weekly_review=review, project=goal, name="Studio milestone")
         self.client.force_login(user)
 
-        base = {"domain": "", "start_time": "", "end_time": "", "estimated_minutes": "", "actual_minutes": "0", "priority": "normal", "status": "doing", "notes": ""}
+        base = {"start_time": "", "end_time": "", "estimated_minutes": "", "actual_minutes": "0", "priority": "normal", "status": "doing", "notes": ""}
         standalone = {**base, "name": "Independent task", "weekly_plan": "", "project": ""}
         self.assertEqual(self.client.post(reverse("tasks"), standalone).status_code, 302)
         task = Task.objects.get(user=user, name="Independent task")

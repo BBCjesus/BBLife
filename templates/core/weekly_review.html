@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% load lifeos_tags %}{% block title %}{{ title }} · BB Life{% endblock %}{% block content %}
+{% extends 'base.html' %}{% load lifeos_tags %}{% block title %}{{ title }} · {{ appearance_name }}{% endblock %}{% block content %}
 <div class="page-heading"><div><div class="eyebrow">WEEKLY REVIEW</div><h1>{{ title }}</h1><p class="muted">整理本周完成、兴趣执行与长期目标进度，确定下周安排。</p></div><div class="daily-review-heading-actions">{% include 'core/review_calendar.html' %}<a class="button" href="{{ back_href }}">← 返回</a></div></div>
 <section class="panel form-panel narrow" data-review-search-term="{{ search_term }}"><h2>每周复盘记录</h2><form method="post" class="stack-form weekly-review-form">{% csrf_token %}
 <div class="field"><div class="review-field-heading">{{ form.wins.label_tag }}<button class="button small review-fill-button" type="button" data-fill-template="weekly-task-suggestions" {% if not task_suggestions %}disabled{% endif %}>填入已完成任务</button></div>{% include 'core/review_editor.html' with field=form.wins only %}{% for error in form.wins.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>

@@ -37,4 +37,8 @@ def lifeos_theme(request):
         else:
             active = url_name == key
         nav_items.append((key, label, icon, active))
-    return {"lifeos_theme": theme, "nav_items": nav_items}
+    return {"editor_sizes": setting.editor_sizes if setting else {}, "lifeos_theme": theme, "nav_items": nav_items,
+            "appearance_name": setting.display_name if setting and setting.display_name else 'BB Life',
+            "appearance_tagline": setting.dashboard_tagline if setting and setting.dashboard_tagline else '今天，向前一步。',
+            "appearance_brand_icon": setting.brand_icon if setting else '',
+            "appearance_habit_icon": setting.habit_icon if setting else ''}

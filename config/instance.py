@@ -1,10 +1,12 @@
 """Read-only preflight for an explicitly selected local production instance."""
 from contextlib import closing
 import os
+import json
 from pathlib import Path
 import sqlite3
 
 from .environment import load_runtime_config
+from .version import VERSION
 
 
 class StartupError(ValueError):
@@ -18,14 +20,30 @@ def reject_links(path):
                 raise StartupError('Linked instance paths are not supported.')
 
 
-def validate_layout(instance_root, app_root, environ=None):
+def validate_layout(instance_root, app_root, environ=None, *, separate_app=False):
     root, app = Path(instance_root), Path(app_root)
     if not root.is_absolute() or not app.is_absolute():
         raise StartupError('Instance and application paths must be absolute.')
     reject_links(root)
     reject_links(app)
-    if app.resolve() != (root / 'app').resolve():
+    if separate_app:
+        resolved_root, resolved_app = root.resolve(), app.resolve()
+        if resolved_root == resolved_app or resolved_root in resolved_app.parents or resolved_app in resolved_root.parents:
+            raise StartupError('Program and user data directories must be separate.')
+    elif app.resolve() != (root / 'app').resolve():
         raise StartupError('Run only the released application under instance/app.')
+    receipt = root / 'initialization.json'
+    reject_links(receipt)
+    if receipt.exists():
+        try:
+            state = json.loads(receipt.read_text(encoding='utf-8'))
+            status, application_version = state['status'], state.get('application_version')
+        except (OSError, ValueError, KeyError, TypeError):
+            raise StartupError('Instance initialization or restoration is incomplete.') from None
+        if status != 'complete':
+            raise StartupError('Instance initialization or restoration is incomplete.')
+        if application_version not in (None, VERSION):
+            raise StartupError('Instance version does not match this program; use the matching release.')
     env_file = root / '.env'
     reject_links(env_file)
     if not env_file.is_file():

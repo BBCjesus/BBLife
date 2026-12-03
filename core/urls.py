@@ -4,6 +4,9 @@ from . import browser_backup, views
 urlpatterns = [
     path("browser-backup/", browser_backup.browser_backup, name="browser_backup"),
     path("accounts/login/", views.login_view, name="login"),
+    path("accounts/first-account/", views.first_account, name="first_account"),
+    path("accounts/new/", views.account_create, name="account_create"),
+    path("accounts/password-change/", views.password_change, name="password_change"),
     path("accounts/logout/", views.logout_view, name="logout"),
     path("", views.today, name="today"),
     path("blackboard/", views.blackboard_note_save, name="blackboard_note_save"),
@@ -35,7 +38,6 @@ urlpatterns = [
     path("reviews/", views.reviews, name="reviews"),
     path("reviews/daily/", views.daily_review, name="daily_review"),
     path("reviews/weekly/", views.weekly_review, name="weekly_review"),
+    path("settings/editor-sizes/", views.editor_sizes, name="editor_sizes"),
     path("settings/", views.settings_page, name="settings"),
-    path("settings/domains/", views.domains, name="domains"),
-    path("settings/domains/<int:pk>/delete/", views.domain_delete, name="domain_delete"),
 ]

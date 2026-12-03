@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}周计划 · BB Life{% endblock %}
+{% block title %}周计划 · {{ appearance_name }}{% endblock %}
 {% block content %}
 <div class="page-heading"><div><div class="eyebrow">WEEKLY PLANNING</div><h1>周计划</h1><p class="muted">{{ start|date:"Y年n月j日" }} — {{ end|date:"n月j日" }} · 日程任务 {{ done_count }} / {{ task_count }} 完成</p></div><a class="button primary" href="{% url 'weekly_plan_create' %}?offset={{ offset }}">＋ 新建周计划</a></div>
 <div class="week-controls"><a class="button" href="?offset={{ offset|add:'-1' }}">← 上一周</a><a class="button" href="?offset=0">本周</a><a class="button" href="?offset={{ offset|add:'1' }}">下一周 →</a><a class="text-link" href="{% url 'weekly_review' %}?week={{ start|date:'Y-m-d' }}">{% if review_completed %}✓ 已完成 · 查看/修改本周复盘 →{% else %}写本周复盘 →{% endif %}</a></div>
