@@ -753,9 +753,9 @@ document.addEventListener("submit", async (event) => {
   if (!form || !window.fetch) return;
   event.preventDefault();
   const input = form.querySelector("[data-time-block-title]");
-  const button = form.querySelector("button[type=submit], button:not([type])");
+  const buttons = form.querySelectorAll("button[type=submit], button:not([type])");
   const status = form.querySelector(".time-block-save-status");
-  button.disabled = true;
+  buttons.forEach((button) => { button.disabled = true; });
   status.textContent = "保存中…";
   try {
     const response = await fetch(form.action, {
@@ -781,7 +781,7 @@ document.addEventListener("submit", async (event) => {
   } catch (error) {
     status.textContent = error.message || "保存失败，请重试";
   } finally {
-    button.disabled = false;
+    buttons.forEach((button) => { button.disabled = false; });
   }
 });
 
