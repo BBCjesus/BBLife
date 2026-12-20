@@ -31,6 +31,8 @@
 
 ## 2026-12-20正式切换结果（优先于上面的历史方案）
 
+2026-12-20用户实际验收反馈：使用原账户登录成功，原有内容正常，保存后刷新正常。本项依据用户本人试用确认，补齐此前待确认的账户与保存刷新验收；不扩大为所有功能或全部平台验收。
+
 用户明确确认替换后完成切换。实际数据仍为`production/data/db.sqlite3`，原`.env`未修改；0058原库及SQLite附属文件、原启动入口、旧active记录另行保护，原production/app和.venv仍在。正式程序使用工程根`releases/bblife-1.0.0-4d54cbb/app`，运行时为同级runtime/python.exe（3.14.11/Django5.2.20）；程序与数据必须互不嵌套，故发布程序放在production之外。干净恢复ZIP和发行清单另存production/releases/bblife-1.0.0-4d54cbb，便于既有备份保留交付物。
 
 同目录原入口`production/启动BBLife.bat`现启动新版，新增停止/重启/数据管理/忘记密码BAT。它们将LOCALAPPDATA仅在子进程内指向工程根production-local-state，不修改Windows全局环境或其他便携实例的选择记录。当前选择明确指向production；日常8000网址和既有备份来源不变。以后使用数据管理导入/撤销而改变实际数据目录时，须同步核对外部日常备份来源。

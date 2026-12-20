@@ -1,5 +1,9 @@
 # BBLife 项目协作约定
 
+2026-12-20启动体验决定：公版1.0.0暂不改包，自用启动/重启BAT保持原样。公版“无常驻黑窗、启动失败可见提示、确认当前实例运行后重复启动打开网页”仅列后续优化，待实施，见docs/WINDOWS_FEEDBACK_20261220.md；不据此自动修改或部署。
+
+2026-12-20用户实际验收补充：已使用原账户登录，确认原有内容及保存刷新正常；此前正式切换记录中的“用户登录及保存待确认”已完成。本项为用户本人试用反馈，不扩大为全部功能或平台验收。
+
 2026-12-20正式切换完成：用户明确确认替换，production数据路径及.env保持，已切换0063；实际运行程序工程根releases/bblife-1.0.0-4d54cbb/app、同级runtime（Python3.14.11/Django5.2.20），源提交4d54cbb。启动/停止/重启/数据管理/忘记密码BAT在production，进程局部LOCALAPPDATA为工程根production-local-state，选择production，不改全局环境。旧app/.venv和原库保护保留。4883文件/预检/数量/HTTP/静态/停止重开/前后备份通过，用户登录及保存待确认。active.json及本机personal-cutover.json为当前权威；不得再把原production/app当作现役程序，见docs/LOCAL_PRODUCTION_UPGRADE_1_0_0.md及本机维护手册08。
 
 2026-12-20交付执行结果：公开版源码4d54cbb已合入并推送GitHub main，public ZIP包内检查/压缩后摘要通过；随后的文档提交只同步执行状态，包内应用源码未变。自用正式库已做一致性保护ZIP和新副本0058→0063迁移验证，原库摘要不变，尚未切换生产。回执build/windows-public-1.0.0-final/report.json与personal-upgrade-preparation.json（本机忽略，不上传）。实际领域退役影响须用户确认后再切换，旧实例保留。
