@@ -1,0 +1,46 @@
+name: bblife-validation
+services:
+  app:
+    image: ${BBLIFE_IMAGE:?Select an audited image}
+    init: true
+    user: "1000:1000"
+    read_only: true
+    restart: "no"
+    stop_grace_period: 40s
+    cpus: 2.0
+    mem_limit: 512m
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports:
+      - "${BBLIFE_BIND_IP:?Select interface}:${BBLIFE_PORT:?Select port}:8441"
+    volumes:
+      - type: bind
+        source: ${BBLIFE_INSTANCE:?Select prepared instance}/config
+        target: /instance/config
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${BBLIFE_INSTANCE}/data
+        target: /instance/data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${BBLIFE_INSTANCE}/browser-backups
+        target: /instance/browser-backups
+        bind:
+          create_host_path: false
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m,mode=1777
+    healthcheck:
+      test: [CMD, python, -B, deploy/healthcheck.py]
+      interval: 30s
+      timeout: 8s
+      start_period: 15s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

@@ -1,5 +1,7 @@
 # BBLife V1.0
 
+2026-12-20 Docker适配：基于main `8727776`恢复独立Linux入口并适配当前1.0.0源码，Linux镜像构建、54项定向及HTTPS登录/保存刷新/恢复复验通过，未部署；Windows自用环境和公版ZIP保持不变。范围与结果见[Docker适配记录](docs/SELF_HOSTED.md)。
+
 2026-12-20自用环境已按用户确认切换到1.0.0（应用源4d54cbb），网址和数据仍为127.0.0.1:8000及production/data/db.sqlite3，原配置保留。使用production/启动BBLife.bat及同目录其他四入口，实际程序/运行时为工程根releases/bblife-1.0.0-4d54cbb。旧实例与回退材料保留；启动、静态、重启、聚合数据及前后备份核对通过。用户已确认原账户登录、原有内容及保存刷新正常，详见[切换结果](docs/LOCAL_PRODUCTION_UPGRADE_1_0_0.md)。
 
 2026-12-20公开版交付：用户确认本地新增提示与官网试用正常，授权合并、推送源码并重包。正式关于页文案已收尾，22项定向及15条图片输入路径复验通过。交付目标为build/BBLife-1.0.0-Windows-x64-public.zip，来源/摘要以build/windows-public-1.0.0-final/report.json为准；自用旧production尚未升级，见[正式升级步骤](docs/LOCAL_PRODUCTION_UPGRADE_1_0_0.md)。
