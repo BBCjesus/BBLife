@@ -151,7 +151,7 @@ def main():
               'actual_http_export_import_undo_password_checks': True, 'offline_license_links': 9,
               'production_accessed': False, 'website_pending': True}
     if args.archive:
-        output = candidate.with_suffix('.zip')
+        output = candidate.parent / (candidate.name + '.zip')
         with zipfile.ZipFile(output, 'x', compression=zipfile.ZIP_DEFLATED) as zipped:
             for name, path in sorted(actual.items()): zipped.write(path, candidate.name + '/' + name)
         with zipfile.ZipFile(output) as zipped:
