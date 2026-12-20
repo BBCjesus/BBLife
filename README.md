@@ -1,5 +1,7 @@
 # BBLife V1.0
 
+2026-12-20自用环境已按用户确认切换到1.0.0（应用源4d54cbb），网址和数据仍为127.0.0.1:8000及production/data/db.sqlite3，原配置保留。使用production/启动BBLife.bat及同目录其他四入口，实际程序/运行时为工程根releases/bblife-1.0.0-4d54cbb。旧实例与回退材料保留；启动、静态、重启、聚合数据及前后备份核对通过，实际账户试用待用户确认，详见[切换结果](docs/LOCAL_PRODUCTION_UPGRADE_1_0_0.md)。
+
 2026-12-20公开版交付：用户确认本地新增提示与官网试用正常，授权合并、推送源码并重包。正式关于页文案已收尾，22项定向及15条图片输入路径复验通过。交付目标为build/BBLife-1.0.0-Windows-x64-public.zip，来源/摘要以build/windows-public-1.0.0-final/report.json为准；自用旧production尚未升级，见[正式升级步骤](docs/LOCAL_PRODUCTION_UPGRADE_1_0_0.md)。
 
 2026-12-20本地复验：官网已确定为[www.bbchaos.com](https://www.bbchaos.com)，关于页和包内说明已补齐；图片拒绝原因提示在独立本机预览127.0.0.1:18086可试用。22项定向和15条输入路径通过，等待用户确认后再合并、重包。现有公版ZIP不变，见[本轮反馈](docs/WINDOWS_FEEDBACK_20261220.md)。
