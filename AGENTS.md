@@ -1,5 +1,7 @@
 # BBLife 项目协作约定
 
+2026-12-20交付执行结果：公开版源码4d54cbb已合入并推送GitHub main，public ZIP包内检查/压缩后摘要通过；随后的文档提交只同步执行状态，包内应用源码未变。自用正式库已做一致性保护ZIP和新副本0058→0063迁移验证，原库摘要不变，尚未切换生产。回执build/windows-public-1.0.0-final/report.json与personal-upgrade-preparation.json（本机忽略，不上传）。实际领域退役影响须用户确认后再切换，旧实例保留。
+
 2026-12-20公开版交付：用户确认18086试用正常，授权合并和推送GitHub，并允许停日常服务以准备升级。22项/15路径复验通过，关于页去残留预览字样；最终交付目标build/BBLife-1.0.0-Windows-x64-public.zip。现自用仍production的7e281cc7/0058、Python3.10.9/Django5.2.18，未切换；升级影响与步骤见docs/LOCAL_PRODUCTION_UPGRADE_1_0_0.md。实际封包/推送回执见build/windows-public-1.0.0-final/report.json及远端核对，不以授权当作执行完成。
 
 2026-12-20本地复验：用户反馈现有包试用无问题，官网确定https://www.bbchaos.com，已加入关于/说明/发行报告；22项定向及15条输入路径通过。新隔离预览127.0.0.1:18086（初始空库，自建临时账户），入口build/source-preview-20261220。等待用户本机确认后再提交合并重包；main/旧ZIP保留，详见`docs/WINDOWS_FEEDBACK_20261220.md`。
