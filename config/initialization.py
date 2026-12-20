@@ -80,6 +80,8 @@ def initialize_instance(instance_root, app_root, environ=None):
                    PYTHONDONTWRITEBYTECODE='1')
         # A fresh process avoids cached settings and never selects a developer .env.
         worker = '''
+import sys, os
+sys.path.insert(0, os.getcwd())
 import django
 django.setup()
 from django.conf import settings

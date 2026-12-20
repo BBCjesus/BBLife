@@ -33,27 +33,26 @@ class LocalAccountTests(TestCase):
             self.assertEqual(client.post(reverse(name), self.payload()).status_code, 403)
         self.assertEqual(User.objects.count(), 1)
 
-    def test_create_requires_password_and_rejects_duplicate_or_weak_input(self):
+    def test_second_account_submission_is_disabled(self):
         self.client.force_login(self.owner)
         for changes in ({'current_password': ''}, {'current_password': 'incorrect'},
                         {'username': self.owner.username},
-                        {'password1': '12345678', 'password2': '12345678'}):
+                        {'password1': '', 'password2': ''}):
             with self.subTest(changes=list(changes)):
                 response = self.client.post(reverse('account_create'), self.payload(**changes))
-                self.assertEqual(response.status_code, 200)
-                self.assertTrue(response.context['form'].errors)
+                self.assertEqual(response.status_code, 403)
                 self.assertEqual(User.objects.count(), 1)
 
-    def test_create_keeps_original_session_and_new_account_can_login(self):
+    def test_existing_second_account_can_login_while_creation_is_disabled(self):
         self.client.force_login(self.owner)
         self.assertContains(self.client.get(reverse('settings')), reverse('password_change'))
-        self.assertContains(self.client.get(reverse('settings')), reverse('account_create'))
+        self.assertNotContains(self.client.get(reverse('settings')), reverse('account_create'))
         response = self.client.post(reverse('account_create'), self.payload(is_superuser='1', is_staff='1'))
-        self.assertRedirects(response, reverse('settings'))
+        self.assertEqual(response.status_code, 403)
         self.assertEqual(self.client.session['_auth_user_id'], str(self.owner.pk))
-        second = User.objects.get(username='local-second')
+        second = User.objects.create_user(username='local-second', password=self.payload()['password1'])
         self.assertFalse(second.is_staff or second.is_superuser)
-        self.assertTrue(UserSetting.objects.filter(user=second).exists())
+        self.assertFalse(UserSetting.objects.filter(user=second).exists())
         self.client.post(reverse('logout'))
         self.assertTrue(self.client.login(username=second.username, password=self.payload()['password1']))
         self.assertEqual(self.client.get(reverse('today')).status_code, 200)
@@ -113,7 +112,7 @@ class AccountIsolationTests(TestCase):
                      'reviews', 'daily_review', 'weekly_review'):
             with self.subTest(page=name):
                 self.assertNotContains(self.client.get(reverse(name)), 'A-private-')
-        self.assertContains(self.client.get(reverse('today')), 'data-theme="charcoal"')
+        self.assertContains(self.client.get(reverse('today')), 'data-theme="light"')
         self.client.post(reverse('settings'), {'action': 'theme', 'theme': 'charcoal'})
         self.owner.life_setting.refresh_from_db()
         self.assertEqual(self.owner.life_setting.theme, 'light')

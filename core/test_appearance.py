@@ -117,10 +117,22 @@ class AppearanceTests(TestCase):
 
 
 class AppearanceMigrationTests(TransactionTestCase):
+    def test_windows_preferences_preserve_existing_dark_theme_and_icons(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate([('core', '0061_editor_sizes')])
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate([('core', '0063_user_avatar')]))
+        old = executor.loader.project_state([('core', '0061_editor_sizes')]).apps
+        user = old.get_model('auth', 'User').objects.create(username='existing-dark-owner')
+        old.get_model('core', 'UserSetting').objects.create(user_id=user.pk, theme='charcoal', brand_icon='synthetic-existing-icon', editor_sizes={'blackboard-width': 600})
+        MigrationExecutor(connection).migrate([('core', '0063_user_avatar')])
+        setting = UserSetting.objects.get(user_id=user.pk)
+        self.assertEqual((setting.theme, setting.brand_icon, setting.editor_sizes), ('charcoal', 'synthetic-existing-icon', {'blackboard-width': 600}))
+        self.assertEqual((setting.dashboard_subtitle, setting.show_weekday, setting.bookmark_tip_dismissed), ('', True, False))
+
     def test_existing_settings_get_defaults_without_losing_theme_or_layout(self):
         executor = MigrationExecutor(connection)
         executor.migrate([('core', '0059_retire_domains')])
-        self.addCleanup(lambda: MigrationExecutor(connection).migrate([('core', '0061_editor_sizes')]))
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate([('core', '0063_user_avatar')]))
         old = executor.loader.project_state([('core', '0059_retire_domains')]).apps
         user = old.get_model('auth', 'User').objects.create(username='old-appearance-owner')
         old.get_model('core', 'UserSetting').objects.create(user_id=user.pk, theme='light',

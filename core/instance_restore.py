@@ -101,7 +101,8 @@ def restore_instance(source, instance_root, app_root, environ=None, *, prepare_u
         env.update(BBLIFE_ENV_FILE=str(staging / '.env'), DJANGO_SETTINGS_MODULE='config.settings',
                    PYTHONDONTWRITEBYTECODE='1')
         worker = '''
-import sys
+import sys, os
+sys.path.insert(0, os.getcwd())
 import json
 from pathlib import Path
 import django

@@ -1,6 +1,7 @@
 from datetime import timedelta
 from django import forms
-from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth import get_user_model
+from django.contrib.auth.forms import UserCreationForm, UsernameField
 from django.utils import timezone
 from .models import Task, Project, Habit, DailyReview, WeeklyReview, WeeklyFocusTask, TimeBlock, CalendarEvent, UserSetting
 from .appearance import normalize_icon
@@ -12,6 +13,25 @@ class FirstAccountForm(UserCreationForm):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
             field.widget.attrs['class'] = 'input'
+        self.fields['password1'].help_text = '密码不能为空，不限制长度或字符组合。请妥善保管。'
+        self.fields['password2'].help_text = '请再次输入相同密码。'
+        for name in ('password1', 'password2'):
+            self.fields[name].error_messages['required'] = '请输入密码。'
+        self.error_messages['password_mismatch'] = '两次输入的密码不一致。'
+
+
+class UsernameChangeForm(forms.ModelForm):
+    username = UsernameField(label='登录账户名', max_length=150, widget=forms.TextInput(attrs={'class': 'input', 'autocomplete': 'username'}))
+
+    class Meta:
+        model = get_user_model()
+        fields = ['username']
+
+    def clean_username(self):
+        value = self.cleaned_data['username']
+        if get_user_model().objects.filter(username__iexact=value).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError('此账户名已被使用，请换一个。')
+        return value
 
 
 class AdditionalAccountForm(FirstAccountForm):
@@ -44,23 +64,26 @@ class TaskNameTextarea(forms.Textarea):
 
 
 class AppearanceForm(StyledModelForm):
-    brand_upload = forms.FileField(label='品牌图标', required=False)
+    brand_upload = forms.FileField(label='Logo 图标', required=False)
     habit_upload = forms.FileField(label='习惯打卡图标', required=False)
+    avatar_upload = forms.FileField(label='个人头像', required=False)
     reset_brand = forms.BooleanField(label='恢复默认图标', required=False)
     reset_habit = forms.BooleanField(label='恢复默认图标', required=False)
+    reset_avatar = forms.BooleanField(label='恢复默认头像', required=False)
 
     class Meta:
         model = UserSetting
-        fields = ['display_name', 'dashboard_tagline']
-        labels = {'display_name': '应用名称', 'dashboard_tagline': '工作台标语'}
+        fields = ['display_name', 'dashboard_tagline', 'dashboard_subtitle', 'show_weekday']
+        labels = {'display_name': '应用名称', 'dashboard_tagline': '工作台标语', 'dashboard_subtitle': '工作台副标语', 'show_weekday': '显示星期'}
         widgets = {'display_name': forms.TextInput(attrs={'placeholder': 'BB Life'}),
-                   'dashboard_tagline': forms.TextInput(attrs={'placeholder': '今天，向前一步。'})}
+                   'dashboard_tagline': forms.TextInput(attrs={'placeholder': '今天，向前一步。'}),
+                   'dashboard_subtitle': forms.TextInput(attrs={'placeholder': '专注当下最重要的事情'})}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for name in ('brand_upload', 'habit_upload'):
+        for name in ('brand_upload', 'habit_upload', 'avatar_upload'):
             self.fields[name].widget.attrs['accept'] = 'image/png,image/jpeg,image/webp'
-        for name in ('reset_brand', 'reset_habit'):
+        for name in ('reset_brand', 'reset_habit', 'reset_avatar'):
             self.fields[name].widget.attrs.pop('class', None)
 
     def clean_brand_upload(self):
@@ -71,16 +94,20 @@ class AppearanceForm(StyledModelForm):
         value = self.cleaned_data['habit_upload']
         return normalize_icon(value) if value else ''
 
+    def clean_avatar_upload(self):
+        value = self.cleaned_data['avatar_upload']
+        return normalize_icon(value) if value else ''
+
     def clean(self):
         cleaned = super().clean()
-        for kind in ('brand', 'habit'):
+        for kind in ('brand', 'habit', 'avatar'):
             if cleaned.get(kind + '_upload') and cleaned.get('reset_' + kind):
                 self.add_error(kind + '_upload', '上传新图片和恢复默认，请选择一种。')
         return cleaned
 
     def save(self, commit=True):
         setting = super().save(commit=False)
-        for kind in ('brand', 'habit'):
+        for kind in ('brand', 'habit', 'avatar'):
             if self.cleaned_data.get('reset_' + kind):
                 setattr(setting, kind + '_icon', '')
             elif self.cleaned_data.get(kind + '_upload'):

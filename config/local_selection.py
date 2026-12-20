@@ -39,7 +39,7 @@ def selected_instance_root(environ=None):
         raise SelectionError('下次启动的数据目录记录无效。请在备份工具中重新选择数据目录；不会自动改用其他目录。') from None
 
 
-def activate_instance(root, app_root, *, environ=None, runner=subprocess.run):
+def activate_instance(root, app_root, *, environ=None, runner=subprocess.run, previous_root=None):
     root, app = Path(root), Path(app_root)
     if not root.is_absolute() or not root.is_dir():
         raise SelectionError('请选择已导入且存在的数据目录。')
@@ -61,6 +61,12 @@ def activate_instance(root, app_root, *, environ=None, runner=subprocess.run):
         raise SelectionError('新数据目录未通过启动检查。原来的启动选择保持不变，请核对程序版本和导入结果。')
     # An explicit user selection may replace a malformed record after preflight.
     payload = {'format': 'bblife-active-instance', 'version': 1, 'instance_root': str(root)}
+    if previous_root is not None:
+        previous = Path(previous_root)
+        if not previous.is_absolute() or not previous.is_dir() or previous.resolve() == root.resolve():
+            raise SelectionError('撤销目标目录无效，原来的选择保持不变。')
+        reject_links(previous)
+        payload['previous_instance_root'] = str(previous)
     temporary = None
     try:
         with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=pointer.parent,

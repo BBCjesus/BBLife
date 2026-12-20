@@ -10,6 +10,11 @@ from scripts.start_production import local_preflight_message, run_listener
 
 
 class StartupMessageTests(unittest.TestCase):
+    def test_migration_mismatch_explains_readonly_check_and_copy_upgrade(self):
+        message = local_preflight_message(StartupError('Database migration state does not match this release.'))
+        self.assertIn('升级新副本', message)
+        self.assertIn('只读检查不会迁移', message)
+
     def test_version_and_incomplete_data_explain_next_step(self):
         version = local_preflight_message(StartupError(
             'Instance version does not match this program; use the matching release.'))

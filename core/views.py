@@ -12,16 +12,17 @@ from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.decorators import login_required
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.db.models import Case, Count, F, IntegerField, Q, Value, When
-from django.db import OperationalError, transaction
+from django.db import IntegrityError, OperationalError, transaction
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
-from .forms import AdditionalAccountForm, AppearanceForm, FirstAccountForm
+from .forms import AppearanceForm, FirstAccountForm, UsernameChangeForm
 from .forms import TaskForm, ProjectForm, HabitForm, HabitCreateForm, DailyReviewForm, WeeklyReviewForm, WeeklyFocusTaskForm, TimeBlockForm, CalendarEventForm
 from .models import Task, Project, Habit, HabitLog, DailyReview, WeeklyReview, WeeklyFocusTask, TimeBlock, WeeklyFreeDay, UserSetting, BlackboardNote, CalendarEvent
 from .rich_text import review_rich_html, rich_text_to_plain, sanitize_rich_text
+from .blackboard_format import markdown_value
 from .review_calendar import review_calendar
 from config.version import VERSION
 from .release_info import FEEDBACK_EMAIL, GITHUB_URL, LICENSE_TEXT, THIRD_PARTY_COMPONENTS
@@ -40,6 +41,9 @@ def normalize_dashboard_widths(value):
     return {**DASHBOARD_WIDTH_DEFAULTS, **result}
 
 def _safe_blackboard_content(content):
+    markdown = markdown_value(content)
+    if markdown is not None:
+        return markdown
     content = content.strip()
     if not re.search(r"<(?:p|div|br|strong|b|em|i|u|s|ul|ol|li|h[1-6]|blockquote|pre|code|hr|a|table|thead|tbody|tr|th|td)(?:\s|>)", content, re.I):
         return content
@@ -90,21 +94,14 @@ def first_account(request):
 @login_required
 @require_http_methods(['GET', 'POST'])
 def account_create(request):
-    form = AdditionalAccountForm(request.user, request.POST if request.method == 'POST' else None)
-    if request.method == 'POST' and form.is_valid():
-        with transaction.atomic():
-            user = form.save()
-            UserSetting.objects.create(user=user)
-        messages.success(request, '新本地账户已创建。当前仍登录原账户；退出后可使用新账户登录。')
-        return redirect('settings')
-    return render(request, 'core/form_page.html', {'form': form, 'title': '创建另一个本地账户',
-                                                  'submit_label': '创建账户', 'back_url': 'settings'})
+    return HttpResponseForbidden('当前版本暂停新增第二个本地账户。已有账户仍可登录，数据归属保持不变。')
 
 
 @login_required
 @require_http_methods(['GET', 'POST'])
 def password_change(request):
     form = PasswordChangeForm(request.user, request.POST if request.method == 'POST' else None)
+    form.fields['new_password1'].help_text = '密码不能为空，不限制长度或字符组合。'
     for field in form.fields.values():
         field.widget.attrs['class'] = 'input'
     if request.method == 'POST' and form.is_valid():
@@ -113,6 +110,31 @@ def password_change(request):
         messages.success(request, '密码已修改，当前会话保持登录。')
         return redirect('settings')
     return render(request, 'core/form_page.html', {'form': form, 'title': '修改密码', 'back_url': 'settings'})
+
+
+@login_required
+@require_http_methods(['GET', 'POST'])
+def username_change(request):
+    form = UsernameChangeForm(request.POST if request.method == 'POST' else None, instance=request.user)
+    if request.method == 'POST' and form.is_valid():
+        try:
+            with transaction.atomic():
+                form.save()
+        except IntegrityError:
+            form.add_error('username', '此账户名已被使用，请换一个。')
+        else:
+            messages.success(request, '登录账户名已修改，原有数据和个性化设置保持归属。下次登录请使用新账户名。')
+            return redirect('settings')
+    return render(request, 'core/form_page.html', {'form': form, 'title': '修改登录账户名', 'back_url': 'settings'})
+
+
+@login_required
+@require_http_methods(['POST'])
+def bookmark_tip_dismiss(request):
+    setting, _ = UserSetting.objects.get_or_create(user=request.user)
+    setting.bookmark_tip_dismissed = True
+    setting.save(update_fields=['bookmark_tip_dismissed'])
+    return redirect('today')
 
 
 def _week_start(day): return day - timedelta(days=day.weekday())
@@ -1064,7 +1086,7 @@ def settings_page(request):
             appearance_form = AppearanceForm(request.POST, request.FILES, instance=setting)
             if appearance_form.is_valid():
                 appearance_form.save()
-                messages.success(request, '个性化外观已保存。')
+                messages.success(request, '个性化设置已保存，仅对当前账户生效，下次使用自动加载。保存会替换原设置，不生成历史版本。')
                 return redirect(reverse('settings') + '#appearance')
         elif action == "layout":
             setting.navigation_order = ",".join(normalize_order(request.POST.get("navigation_order", ""), NAV_ITEMS))

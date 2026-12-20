@@ -68,7 +68,7 @@ function initRichTextEditor(editor, toolbar, initialHtml, initialText, syncEdito
     });
     flushParagraph(); flushList();
     if (codeLines) output.push(`<pre><code>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
-    return output.join("") || '<p class="muted">没有可预览的内容。</p>';
+    return output.join("");
   };
   editor.innerHTML = initialHtml || (initialText.trim() ? renderMarkdown(initialText) : "");
   Array.from(editor.children).forEach((block) => {
@@ -95,43 +95,133 @@ function initRichTextEditor(editor, toolbar, initialHtml, initialText, syncEdito
     headerBlock.replaceWith(table);
     block.remove();
   });
+  const textPosition = (root, offset) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      if (offset <= walker.currentNode.length) return [walker.currentNode, offset];
+      offset -= walker.currentNode.length;
+    }
+    return [root, root.childNodes.length];
+  };
+  const caretBlock = () => {
+    const selection = window.getSelection();
+    if (!selection?.rangeCount || !editor.contains(selection.anchorNode)) return null;
+    const element = selection.anchorNode.nodeType === Node.TEXT_NODE ? selection.anchorNode.parentElement : selection.anchorNode;
+    const block = element.closest('p,div,h1,h2,h3,h4,h5,h6,li,blockquote,pre');
+    return block && editor.contains(block) ? block : editor;
+  };
+  const putCaret = (node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    range.collapse(false);
+    const selection = window.getSelection();
+    selection.removeAllRanges(); selection.addRange(range);
+  };
+  const insertRawText = (value) => {
+    const selection = window.getSelection();
+    const range = selection.getRangeAt(0);
+    const text = document.createTextNode(value);
+    range.deleteContents(); range.insertNode(text);
+    selection.collapse(text, text.length);
+  };
   const formatMarkdownAtCaret = () => {
     const selection = window.getSelection();
-    if (!selection?.isCollapsed || selection.anchorNode?.nodeType !== Node.TEXT_NODE || !editor.contains(selection.anchorNode)) return;
-    const node = selection.anchorNode;
-    const offset = selection.anchorOffset;
-    const beforeCaret = node.textContent.slice(0, offset);
-    const heading = beforeCaret.match(/^\s{0,3}(#{1,6})\s+(.+)$/);
-    if (heading && offset === node.textContent.length) {
-      node.textContent = heading[2];
-      const headingRange = document.createRange();
-      headingRange.selectNodeContents(node.parentElement);
-      headingRange.collapse(false);
-      selection.removeAllRanges();
-      selection.addRange(headingRange);
-      document.execCommand("formatBlock", false, `H${heading[1].length}`);
+    const block = caretBlock();
+    if (!block || !selection.isCollapsed) return;
+    const anchor = selection.anchorNode.nodeType === Node.TEXT_NODE ? selection.anchorNode.parentElement : selection.anchorNode;
+    if (anchor.closest('pre,code')) return;
+    const before = selection.getRangeAt(0).cloneRange();
+    before.selectNodeContents(block);
+    before.setEnd(selection.anchorNode, selection.anchorOffset);
+    const value = before.toString();
+    const prefix = value.match(/^(#{1,6})\s+(.+)$|^([-+*]|\d+\.)\s+(.+)$|^(>)\s+(.+)$/);
+    if (prefix && !block.matches('h1,h2,h3,h4,h5,h6') && !(block === editor && block.querySelector('p,div,h1,h2,h3,h4,h5,h6,ul,ol,pre,blockquote'))) {
+      const content = prefix[2] || prefix[4] || prefix[6];
+      const prefixLength = value.length - content.length;
+      const removal = document.createRange();
+      removal.selectNodeContents(block);
+      removal.setEnd(...textPosition(block, prefixLength));
+      removal.deleteContents();
+      let replacement;
+      if (prefix[1]) replacement = document.createElement(`h${prefix[1].length}`);
+      else if (prefix[5]) replacement = document.createElement('blockquote');
+      else if (block.matches('li')) { putCaret(block); return; }
+      else {
+        replacement = document.createElement(/\d/.test(prefix[3]) ? 'ol' : 'ul');
+        const item = document.createElement('li');
+        item.append(...block.childNodes);
+        replacement.append(item);
+      }
+      if (!replacement.matches('ul,ol')) replacement.append(...block.childNodes);
+      if (block === editor) editor.replaceChildren(replacement);
+      else block.replaceWith(replacement);
+      putCaret(replacement.lastElementChild || replacement);
       return;
     }
-    const match = beforeCaret.match(/(^|\s)(\*\*([^*\n]+)\*\*|__([^_\n]+)__|\*([^*\n]+)\*)$/);
+    const match = value.match(/(\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|`[^`\n]+`|\*[^*\n]+\*|_[^_\n]+_)$/);
     if (!match) return;
-    const markdown = match[2];
-    const content = match[3] || match[4] || match[5];
-    const wrapper = document.createElement(match[5] ? "em" : "strong");
-    wrapper.textContent = content;
-    const start = offset - markdown.length;
-    const range = document.createRange();
-    range.setStart(node, start);
-    range.setEnd(node, offset);
-    range.deleteContents();
-    range.insertNode(wrapper);
-    range.setStartAfter(wrapper);
-    range.collapse(true);
-    selection.removeAllRanges();
-    selection.addRange(range);
+    const token = match[1];
+    const previous = value[value.length - token.length - 1];
+    if (previous === token[0]) return;
+    const double = token.startsWith('**') || token.startsWith('__') || token.startsWith('~~');
+    const tag = token.startsWith('**') || token.startsWith('__') ? 'strong' : token.startsWith('~~') ? 's' : token.startsWith('`') ? 'code' : 'em';
+    const wrapper = document.createElement(tag);
+    wrapper.textContent = token.slice(double ? 2 : 1, double ? -2 : -1);
+    const range = selection.getRangeAt(0).cloneRange();
+    range.setStart(...textPosition(block, value.length - token.length));
+    range.deleteContents(); range.insertNode(wrapper);
+    const next = document.createTextNode('');
+    wrapper.after(next);
+    selection.collapse(next, 0);
   };
   const markdownEnter = (event) => {
     if (event.key !== "Enter" || event.isComposing) return;
     const selection = window.getSelection();
+    const current = caretBlock();
+    if (!current) return;
+    const element = selection.anchorNode.nodeType === Node.TEXT_NODE ? selection.anchorNode.parentElement : selection.anchorNode;
+    const pre = element.closest('pre');
+    const before = selection.getRangeAt(0).cloneRange();
+    before.selectNodeContents(pre || current);
+    before.setEnd(selection.anchorNode, selection.anchorOffset);
+    const prefix = before.toString();
+    const appendParagraph = (after) => {
+      const next = document.createElement('p'); next.append(document.createElement('br'));
+      if (after === editor) editor.append(next);
+      else after.after(next);
+      putCaret(next);
+    };
+    if (pre) {
+      event.preventDefault();
+      if (prefix.split('\n').at(-1).trim() === '```') {
+        const start = prefix.lastIndexOf('\n') + 1;
+        const removal = selection.getRangeAt(0).cloneRange();
+        removal.setStart(...textPosition(pre, start)); removal.deleteContents();
+        if (pre.lastChild?.nodeName === 'BR') pre.lastChild.remove();
+        appendParagraph(pre);
+      } else insertRawText('\n');
+      editor.dispatchEvent(new Event('input', {bubbles:true})); return;
+    }
+    if (/^\s*```[\w-]*\s*$/.test(current.textContent)) {
+      event.preventDefault();
+      const codeBlock = document.createElement('pre');
+      // A trailing break keeps an empty final preformatted line editable.
+      codeBlock.append(document.createElement('br'));
+      if (current === editor) editor.replaceChildren(codeBlock);
+      else current.replaceWith(codeBlock);
+      selection.collapse(codeBlock, 0); editor.dispatchEvent(new Event('input', {bubbles:true})); return;
+    }
+    if (current.matches('li') && prefix.length === current.textContent.length && selection.isCollapsed) {
+      event.preventDefault();
+      if (!current.textContent.trim()) { const list = current.parentElement; current.remove(); appendParagraph(list); }
+      else { const next = document.createElement('li'); next.append(document.createElement('br')); current.after(next); putCaret(next); }
+      editor.dispatchEvent(new Event('input', {bubbles:true})); return;
+    }
+    if (current.matches('p,div,h1,h2,h3,h4,h5,h6,blockquote') && prefix.length === current.textContent.length && selection.isCollapsed &&
+        !/^(?:-{3,}|\*{3,}|_{3,}|\|.*\|)$/.test(current.textContent.trim())) {
+      event.preventDefault(); appendParagraph(current);
+      editor.dispatchEvent(new Event('input', {bubbles:true})); return;
+    }
     const node = selection?.anchorNode;
     const block = node && (node.nodeType === Node.TEXT_NODE ? node.parentElement : node).closest?.("p,div,li");
     if (!block || !editor.contains(block)) return;
@@ -178,10 +268,26 @@ function initRichTextEditor(editor, toolbar, initialHtml, initialText, syncEdito
     editor.dispatchEvent(new Event("input", { bubbles: true }));
   };
   editor.addEventListener("input", (event) => {
+    const pre = caretBlock()?.closest('pre');
+    if (pre && pre.lastChild?.nodeName !== 'BR') pre.append(document.createElement('br'));
+    if (!editor.textContent.trim() && !editor.querySelector('hr,table') && event.inputType?.startsWith('delete')) {
+      editor.replaceChildren();
+      window.getSelection()?.collapse(editor, 0);
+    }
     if (!event.isComposing) formatMarkdownAtCaret();
     syncEditor();
   });
   editor.addEventListener("keydown", markdownEnter);
+  editor.addEventListener("compositionend", () => { formatMarkdownAtCaret(); syncEditor(); });
+  editor.addEventListener("keydown", (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "b" || event.isComposing) return;
+    const selection = window.getSelection();
+    if (!selection?.rangeCount || !editor.contains(selection.anchorNode) || !editor.contains(selection.focusNode)) return;
+    event.preventDefault();
+    if (caretBlock()?.closest('pre')) return;
+    document.execCommand("bold", false, null);
+    editor.dispatchEvent(new Event("input", {bubbles: true}));
+  });
   window.BBMarkdown.applyHighlights(editor);
   editor.addEventListener("blur", () => { window.BBMarkdown.applyHighlights(editor); syncEditor(); });
   (toolbar?.querySelectorAll("[data-editor-command]") || []).forEach((button) => {
@@ -196,47 +302,11 @@ function initRichTextEditor(editor, toolbar, initialHtml, initialText, syncEdito
   });
   editor.addEventListener("paste", (event) => {
     event.preventDefault();
-    document.execCommand("insertText", false, event.clipboardData?.getData("text/plain") || "");
+    const source = event.clipboardData?.getData("text/plain") || "";
+    const block = caretBlock();
+    if (block?.closest('pre') || block?.matches('pre')) { insertRawText(source); editor.dispatchEvent(new Event('input', {bubbles:true})); }
+    else document.execCommand('insertHTML', false, renderMarkdown(source));
   });
-}
-
-function formatBlackboardHeadings(editor) {
-  if (editor.childNodes.length === 1 && editor.firstChild.nodeType === Node.TEXT_NODE && /^(#{1,6})[ \t]+/.test(editor.textContent)) {
-    const line = document.createElement("p");
-    line.append(editor.firstChild);
-    editor.append(line);
-  }
-  const selection = window.getSelection();
-  const position = (root, offset) => {
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    while (walker.nextNode()) {
-      if (offset <= walker.currentNode.length) return [walker.currentNode, offset];
-      offset -= walker.currentNode.length;
-    }
-    return [root, root.childNodes.length];
-  };
-  for (const line of Array.from(editor.children)) {
-    if (!line.matches("p,div") || line.querySelector("p,div,h1,h2,h3,h4,h5,h6,ul,ol,pre,blockquote")) continue;
-    const match = line.textContent.match(/^(#{1,6})[ \t]+(.+)$/);
-    if (!match) continue;
-    const prefixLength = match[0].length - match[2].length;
-    const selected = selection?.isCollapsed && line.contains(selection.anchorNode);
-    let caretOffset = 0;
-    if (selected) {
-      const beforeCaret = document.createRange();
-      beforeCaret.selectNodeContents(line);
-      beforeCaret.setEnd(selection.anchorNode, selection.anchorOffset);
-      caretOffset = Math.max(0, beforeCaret.toString().length - prefixLength);
-    }
-    const prefix = document.createRange();
-    prefix.selectNodeContents(line);
-    prefix.setEnd(...position(line, prefixLength));
-    prefix.deleteContents();
-    const heading = document.createElement(`h${match[1].length}`);
-    heading.append(...line.childNodes);
-    line.replaceWith(heading);
-    if (selected) selection.collapse(...position(heading, caretOffset));
-  }
 }
 
 function highlightReviewSearch() {
@@ -284,39 +354,35 @@ document.addEventListener("DOMContentLoaded", () => {
   if (blackboard) {
     const form = blackboard.closest("form");
     const content = form.querySelector("[data-blackboard-content]");
-    const initial = content.value.trim();
-    const isHtml = /<(?:p|div|br|strong|b|em|i|u|s|ul|ol|li|h[1-6]|blockquote|pre|code|hr|a|table|thead|tbody|tr|th|td)(?:\s|>)/i.test(initial);
-    const sync = () => { content.value = blackboard.innerHTML; };
-    initRichTextEditor(blackboard, null, isHtml ? initial : "", initial, sync);
-    formatBlackboardHeadings(blackboard);
+    const board = window.initBlackboardMarkdown(blackboard, content.value);
+    const sync = () => { content.value = board.serialize(); };
     const saveButton = form.querySelector('[name="action"][value="save"]');
     const deleteButton = form.querySelector('[name="action"][value="delete"]');
     const status = form.querySelector("[data-blackboard-status]");
     const draftKey = `bblife:blackboard-draft:${form.dataset.blackboardUser}`;
-    let savedContent = blackboard.innerHTML;
+    let savedContent = board.serialize();
     let saveTimer;
     let inFlight = null;
     let deleting = false;
     try {
       const draft = JSON.parse(localStorage.getItem(draftKey) || "null");
       if (draft?.content && draft.content !== savedContent) {
-        blackboard.innerHTML = draft.content;
-        formatBlackboardHeadings(blackboard);
+        board.load(draft.content);
         sync();
         status.textContent = "已恢复未保存草稿";
       } else localStorage.removeItem(draftKey);
     } catch (_) {}
     const rememberDraft = () => {
       try {
-        if (blackboard.innerHTML === savedContent) localStorage.removeItem(draftKey);
-        else localStorage.setItem(draftKey, JSON.stringify({ content: blackboard.innerHTML }));
+        if (board.serialize() === savedContent) localStorage.removeItem(draftKey);
+        else localStorage.setItem(draftKey, JSON.stringify({ content: board.serialize() }));
       } catch (_) {}
     };
     const save = async () => {
       clearTimeout(saveTimer);
-      if (deleting || inFlight || blackboard.innerHTML === savedContent) return inFlight;
+      if (deleting || inFlight || board.serialize() === savedContent) return inFlight;
       sync();
-      const submittedContent = blackboard.innerHTML;
+      const submittedContent = board.serialize();
       status.textContent = "保存中…";
       saveButton.disabled = true;
       inFlight = (async () => {
@@ -331,13 +397,13 @@ document.addEventListener("DOMContentLoaded", () => {
           savedContent = submittedContent;
           deleteButton.disabled = !submittedContent;
           rememberDraft();
-          status.textContent = blackboard.innerHTML === savedContent ? "已自动保存" : "有新修改，保存中…";
+          status.textContent = board.serialize() === savedContent ? "已自动保存" : "有新修改，保存中…";
         } catch (_) {
           status.textContent = "保存失败，草稿已保留";
         } finally {
           saveButton.disabled = false;
           inFlight = null;
-          if (!deleting && blackboard.innerHTML !== savedContent && status.textContent !== "保存失败，草稿已保留") {
+          if (!deleting && board.serialize() !== savedContent && status.textContent !== "保存失败，草稿已保留") {
             saveTimer = setTimeout(save, 500);
           }
         }
@@ -352,36 +418,10 @@ document.addEventListener("DOMContentLoaded", () => {
       clearTimeout(saveTimer);
       saveTimer = setTimeout(save, 2000);
     };
-    blackboard.addEventListener("keydown", (event) => {
-      if (event.key !== " " || event.isComposing) return;
-      const selection = window.getSelection();
-      if (!selection?.isCollapsed || !blackboard.contains(selection.anchorNode)) return;
-      const node = selection.anchorNode.nodeType === Node.TEXT_NODE ? selection.anchorNode.parentElement : selection.anchorNode;
-      const line = node.closest("p,div");
-      if (!line || (line === blackboard && blackboard.childNodes.length !== 1)) return;
-      const match = line.textContent.match(/^(#{1,6})$/);
-      if (!match) return;
-      const tail = document.createRange();
-      tail.selectNodeContents(line);
-      tail.setStart(selection.anchorNode, selection.anchorOffset);
-      if (tail.toString()) return;
-      event.preventDefault();
-      const heading = document.createElement(`h${match[1].length}`);
-      heading.append(document.createElement("br"));
-      if (line === blackboard) blackboard.replaceChildren(heading);
-      else line.replaceWith(heading);
-      const caret = document.createRange();
-      caret.selectNodeContents(heading);
-      caret.collapse(true);
-      selection.removeAllRanges();
-      selection.addRange(caret);
-      blackboard.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    blackboard.addEventListener("input", (event) => { if (!event.isComposing) formatBlackboardHeadings(blackboard); });
     blackboard.addEventListener("input", (event) => { if (!event.isComposing) changed(); });
-    blackboard.addEventListener("compositionend", () => { formatBlackboardHeadings(blackboard); changed(); });
+    blackboard.addEventListener("compositionend", changed);
     window.addEventListener("pagehide", () => {
-      if (deleting || inFlight || blackboard.innerHTML === savedContent) return;
+      if (deleting || inFlight || board.serialize() === savedContent) return;
       sync();
       const data = new FormData(form);
       data.set("action", "save");
@@ -405,9 +445,9 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       if (inFlight) await inFlight;
       await save();
-      if (blackboard.innerHTML === savedContent) status.textContent = "已保存";
+      if (board.serialize() === savedContent) status.textContent = "已保存";
     });
-    if (blackboard.innerHTML !== savedContent) saveTimer = setTimeout(save, 2000);
+    if (board.serialize() !== savedContent) saveTimer = setTimeout(save, 2000);
     initBlackboardResize(blackboard);
   }
 
@@ -715,14 +755,6 @@ document.addEventListener("submit", async (event) => {
     const sync = () => {
       if (field) field.value = Array.from(list.children).map((item) => item.dataset.sortableItem).join(",");
     };
-    list.addEventListener("click", (event) => {
-      const button = event.target.closest("[data-move]");
-      if (!button) return;
-      const row = button.closest("[data-sortable-item]");
-      if (button.dataset.move === "up" && row.previousElementSibling) list.insertBefore(row, row.previousElementSibling);
-      if (button.dataset.move === "down" && row.nextElementSibling) list.insertBefore(row.nextElementSibling, row);
-      sync();
-    });
     list.addEventListener("dragstart", (event) => {
       const row = event.target.closest("[data-sortable-item]");
       if (!row) return;

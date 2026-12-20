@@ -21,7 +21,7 @@ class FirstAccountTests(TestCase):
 
     def test_invalid_input_creates_no_account(self):
         for changes in ({'username': ''}, {'username': 'invalid name'},
-                        {'password2': 'different'}, {'password1': '12345678', 'password2': '12345678'}):
+                        {'password2': 'different'}, {'password1': '', 'password2': ''}):
             with self.subTest(changes=list(changes)):
                 response = self.client.post(reverse('first_account'), self.payload(**changes))
                 self.assertEqual(response.status_code, 200)

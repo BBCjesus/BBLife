@@ -1,4 +1,5 @@
 """Synthetic instances only; never load the current machine's runtime config."""
+from contextlib import closing
 import json
 import os
 from pathlib import Path
@@ -75,7 +76,7 @@ class InstanceInitializationTests(unittest.TestCase):
         initialize_instance(self.root, APP, isolated_environment())
         self.assertEqual(json.loads((self.root / 'initialization.json').read_text())['status'], 'complete')
         database = self.root / 'data/db.sqlite3'
-        with sqlite3.connect(database.as_uri() + '?mode=ro', uri=True) as connection:
+        with closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)) as connection, connection:
             self.assertEqual(connection.execute('PRAGMA integrity_check').fetchone(), ('ok',))
             self.assertEqual(connection.execute('PRAGMA foreign_key_check').fetchall(), [])
             self.assertEqual(connection.execute('SELECT COUNT(*) FROM auth_user').fetchone(), (0,))

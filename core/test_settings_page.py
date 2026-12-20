@@ -17,8 +17,10 @@ class SettingsPageTests(TestCase):
         for section in ('account', 'appearance', 'workspace', 'data', 'about'):
             self.assertContains(response, f'data-settings-tab="{section}"')
             self.assertContains(response, f'data-settings-panel="{section}"')
-        for text in (VERSION, '完整备份', '查看备份步骤', '导入备份', '查看导入步骤',
-                     '首发草案', 'ZPL-2.1', '联系我们', '网站：待定',
+        for text in (VERSION, '导出数据', '查看导出步骤', '导入数据', '查看导入步骤',
+                     'BBLife 免费使用许可', 'ZPL-2.1', '/static/core/licenses/python.txt',
+                     '/static/core/licenses/waitress.txt', '/static/core/licenses/whitenoise.txt',
+                     '联系我们', '网站：待定',
                      'mailto:bbchaos@yeah.net', 'https://github.com/BBCjesus/BBLife',
                      'id="layout-settings-form"', 'data-sortable-list="dashboard_order"'):
             self.assertContains(response, text)

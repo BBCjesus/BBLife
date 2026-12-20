@@ -15,6 +15,9 @@ class LocalStartTests(unittest.TestCase):
         self.app = self.base / 'program'
         (self.app / 'staticfiles').mkdir(parents=True)
         self.data = self.base / 'user-data'
+        upgrade = patch.object(start_local, 'ensure_current', side_effect=lambda root, *args, **kwargs: root)
+        self.upgrade = upgrade.start()
+        self.addCleanup(upgrade.stop)
 
     def test_first_start_initializes_before_selecting_new_data(self):
         with patch.object(start_local, 'APP', self.app), \
@@ -22,7 +25,7 @@ class LocalStartTests(unittest.TestCase):
                 patch.object(start_local, 'start_prepared_app', return_value=0) as start:
             self.assertEqual(start_local.main(['--instance-root', str(self.data)]), 0)
         initialize.assert_called_once_with(self.data, self.app)
-        start.assert_called_once_with(['--instance-root', str(self.data), '--separate-app', '--port', '8000'])
+        start.assert_called_once_with(['--instance-root', str(self.data), '--separate-app', '--port', '8000', '--open-browser'])
 
     def test_existing_imported_data_and_check_never_initialize(self):
         self.data.mkdir()
@@ -34,7 +37,7 @@ class LocalStartTests(unittest.TestCase):
         initialize.assert_not_called()
         self.assertEqual(start.call_args_list[0].args[0][-1], '--check')
         self.assertEqual(start.call_args_list[1].args[0],
-                         ['--instance-root', str(self.data), '--separate-app', '--port', '18082'])
+                         ['--instance-root', str(self.data), '--separate-app', '--port', '18082', '--open-browser'])
 
     def test_unprepared_program_does_not_create_data(self):
         with patch.object(start_local, 'APP', self.base / 'unprepared'), \
@@ -61,4 +64,4 @@ class LocalStartTests(unittest.TestCase):
                 patch.object(start_local, 'start_prepared_app', return_value=0) as start:
             self.assertEqual(start_local.main([]), 0)
         initialize.assert_not_called()
-        start.assert_called_once_with(['--instance-root', str(self.data), '--separate-app', '--port', '8000'])
+        start.assert_called_once_with(['--instance-root', str(self.data), '--separate-app', '--port', '8000', '--open-browser'])

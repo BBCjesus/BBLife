@@ -9,6 +9,8 @@ sys.dont_write_bytecode = True
 
 from config.initialization import InitializationError, initialize_instance
 from config.local_selection import SelectionError, selected_instance_root
+from config.local_data import DataOperationError, ensure_current
+from config.instance import StartupError
 from scripts.start_production import main as start_prepared_app
 
 
@@ -32,11 +34,13 @@ def main(argv=None):
                 raise InitializationError('程序静态资源尚未准备好，未创建数据目录。')
             initialize_instance(root, APP)
             print(f'首次使用的数据目录已创建：{root}')
-    except (InitializationError, SelectionError) as error:
+        if not args.check:
+            root = ensure_current(root, APP, port=args.port)
+    except (InitializationError, SelectionError, DataOperationError, StartupError, OSError) as error:
         print(str(error), file=sys.stderr)
         return 1
     return start_prepared_app(['--instance-root', str(root), '--separate-app',
-                               '--port', str(args.port), *(['--check'] if args.check else [])])
+                               '--port', str(args.port), *(['--check'] if args.check else ['--open-browser'])])
 
 
 if __name__ == '__main__':

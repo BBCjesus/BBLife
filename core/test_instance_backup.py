@@ -1,4 +1,5 @@
 """Whole-instance export against temporary, synthetic disk databases only."""
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -12,6 +13,7 @@ import unittest
 import zipfile
 
 from config.environment import KEYS
+from config.version import VERSION
 from config.initialization import initialize_instance
 from core.instance_backup import export_instance
 
@@ -35,7 +37,16 @@ django.setup()
 from django.contrib.auth import get_user_model
 from django.contrib.sessions.models import Session
 from django.utils import timezone
-from core.models import Task, Habit, HabitLog, BlackboardNote
+from core.models import Task, Habit, HabitLog, BlackboardNote, UserSetting
+from core.appearance import normalize_icon
+from django.core.files.uploadedfile import SimpleUploadedFile
+from io import BytesIO
+from PIL import Image
+
+def icon(color):
+    stream = BytesIO()
+    Image.new('RGBA', (300, 150), color).save(stream, format='PNG')
+    return normalize_icon(SimpleUploadedFile('synthetic.png', stream.getvalue(), content_type='image/png'))
 a = get_user_model().objects.create_user(username='synthetic-a', password='Synthetic-Harbor-729!')
 b = get_user_model().objects.create_user(username='synthetic-b', password='Synthetic-Second-283!')
 Task.objects.create(user=a, name='A task', actual_minutes=12, estimated_minutes=30)
@@ -43,6 +54,12 @@ Task.objects.create(user=b, name='B task')
 habit = Habit.objects.create(user=a, name='A habit')
 HabitLog.objects.create(user=a, habit=habit, date=timezone.localdate(), note='legacy note', notes='current notes')
 BlackboardNote.objects.create(user=a, content='saved board')
+UserSetting.objects.create(user=a, theme='light', display_name='Synthetic Life',
+                           dashboard_tagline='One step today', dashboard_subtitle='One thing at a time',
+                           show_weekday=False, bookmark_tip_dismissed=True,
+                           brand_icon=icon('green'), habit_icon=icon('blue'), avatar_icon=icon('orange'),
+                           editor_sizes={'blackboard-width': 600, 'daily-completed': 450})
+UserSetting.objects.create(user=b, theme='charcoal', display_name='Second Space', brand_icon=icon('purple'))
 Session.objects.create(session_key='synthetic-session', session_data='synthetic-session-data', expire_date=timezone.now())
 '''
         result = subprocess.run([sys.executable, '-B', '-c', code], cwd=APP, env=env, capture_output=True)
@@ -99,7 +116,7 @@ Session.objects.create(session_key='synthetic-session', session_data='synthetic-
         self.assertEqual(self.database.read_bytes(), before)
 
     def test_broken_foreign_keys_refuse_export(self):
-        with sqlite3.connect(self.database) as connection:
+        with closing(sqlite3.connect(self.database)) as connection, connection:
             connection.execute('UPDATE core_task SET user_id=-1')
         before = self.database.read_bytes()
         with self.assertRaises(ValueError):
@@ -120,7 +137,7 @@ Session.objects.create(session_key='synthetic-session', session_data='synthetic-
         receipt.write_text('{"status":"complete"}', encoding='utf-8')
         manifest = export_instance(self.root, self.output)
         self.assertIsNone(manifest['application_version'])
-        self.assertEqual(manifest['exporter_version'], '1.0.0-dev')
+        self.assertEqual(manifest['exporter_version'], VERSION)
         receipt.write_text('{"status":"incomplete"}', encoding='utf-8')
         with self.assertRaises(ValueError):
             export_instance(self.root, self.output.parent / 'incomplete.zip')
@@ -131,8 +148,8 @@ Session.objects.create(session_key='synthetic-session', session_data='synthetic-
         before = {p.relative_to(self.root): p.read_bytes() for p in self.root.rglob('*') if p.is_file()}
         manifest = export_instance(self.root, self.output)
         self.assertEqual(manifest['browser_exports'], 0)
-        self.assertEqual(manifest['application_version'], '1.0.0-dev')
-        self.assertEqual(manifest['exporter_version'], '1.0.0-dev')
+        self.assertEqual(manifest['application_version'], VERSION)
+        self.assertEqual(manifest['exporter_version'], VERSION)
         with zipfile.ZipFile(self.output) as archive:
             self.assertIsNone(archive.testzip())
             self.assertEqual(set(archive.namelist()), {'manifest.json'} | {f['path'] for f in manifest['files']})
@@ -142,11 +159,11 @@ Session.objects.create(session_key='synthetic-session', session_data='synthetic-
                 self.assertEqual(hashlib.sha256(payload).hexdigest(), entry['sha256'])
             restored = self.output.parent / 'snapshot.sqlite3'
             restored.write_bytes(archive.read('data/db.sqlite3'))
-        with sqlite3.connect(restored) as connection:
+        with closing(sqlite3.connect(restored)) as connection, connection:
             self.assertEqual(connection.execute('PRAGMA integrity_check').fetchone(), ('ok',))
             self.assertEqual(connection.execute('PRAGMA foreign_key_check').fetchall(), [])
             self.assertEqual(connection.execute('SELECT COUNT(*) FROM auth_user').fetchone(), (2,))
-            with sqlite3.connect(self.database) as source:
+            with closing(sqlite3.connect(self.database)) as source, source:
                 self.assertEqual(connection.execute('SELECT username, password FROM auth_user ORDER BY id').fetchall(),
                                  source.execute('SELECT username, password FROM auth_user ORDER BY id').fetchall())
             self.assertEqual(connection.execute('SELECT COUNT(*) FROM django_session').fetchone(), (0,))
@@ -156,7 +173,7 @@ Session.objects.create(session_key='synthetic-session', session_data='synthetic-
         self.assertEqual(before, {p.relative_to(self.root): p.read_bytes() for p in self.root.rglob('*') if p.is_file()})
 
     def test_wal_commits_are_included_without_changing_source_rows(self):
-        with sqlite3.connect(self.database) as source:
+        with closing(sqlite3.connect(self.database)) as source, source:
             source.execute('PRAGMA journal_mode=WAL')
             source.execute("UPDATE core_task SET name='latest WAL task' WHERE name='A task'")
             source.commit()
@@ -165,7 +182,7 @@ Session.objects.create(session_key='synthetic-session', session_data='synthetic-
             with zipfile.ZipFile(self.output) as archive:
                 snapshot = self.output.parent / 'wal-snapshot.sqlite3'
                 snapshot.write_bytes(archive.read('data/db.sqlite3'))
-            with sqlite3.connect(snapshot) as restored:
+            with closing(sqlite3.connect(snapshot)) as restored, restored:
                 self.assertEqual(restored.execute("SELECT COUNT(*) FROM core_task WHERE name='latest WAL task'").fetchone(), (1,))
 
     def test_cli_reports_success_and_refuses_overwrite(self):

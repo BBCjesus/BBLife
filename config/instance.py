@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlite3
 
 from .environment import load_runtime_config
-from .version import VERSION
+from .version import VERSION, version_tuple
 
 
 class StartupError(ValueError):
@@ -20,7 +20,7 @@ def reject_links(path):
                 raise StartupError('Linked instance paths are not supported.')
 
 
-def validate_layout(instance_root, app_root, environ=None, *, separate_app=False):
+def validate_layout(instance_root, app_root, environ=None, *, separate_app=False, allow_older_version=False):
     root, app = Path(instance_root), Path(app_root)
     if not root.is_absolute() or not app.is_absolute():
         raise StartupError('Instance and application paths must be absolute.')
@@ -43,7 +43,12 @@ def validate_layout(instance_root, app_root, environ=None, *, separate_app=False
         if status != 'complete':
             raise StartupError('Instance initialization or restoration is incomplete.')
         if application_version not in (None, VERSION):
-            raise StartupError('Instance version does not match this program; use the matching release.')
+            try:
+                older = allow_older_version and version_tuple(application_version) < version_tuple(VERSION)
+            except (ValueError, TypeError):
+                older = False
+            if not older:
+                raise StartupError('Instance version does not match this program; use the matching release.')
     env_file = root / '.env'
     reject_links(env_file)
     if not env_file.is_file():

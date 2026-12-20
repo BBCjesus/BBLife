@@ -1,4 +1,5 @@
 """Negative-first preflight checks against temporary synthetic instances only."""
+from contextlib import closing
 import hashlib
 from pathlib import Path
 import sqlite3
@@ -25,7 +26,7 @@ class ProductionPreflightTests(unittest.TestCase):
         (self.root / '.env').write_text('\n'.join(key + '=' + value for key, value in values.items()), encoding='utf-8')
 
     def database(self):
-        with sqlite3.connect(self.db) as connection:
+        with closing(sqlite3.connect(self.db)) as connection, connection:
             connection.execute('CREATE TABLE django_migrations (app TEXT, name TEXT)')
             connection.execute("INSERT INTO django_migrations VALUES ('core', 'synthetic')")
 

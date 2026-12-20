@@ -1,4 +1,5 @@
 """New-directory restoration tests; all archives and accounts are synthetic."""
+from contextlib import closing
 import json
 import os
 from pathlib import Path
@@ -87,7 +88,7 @@ class InstanceRestoreTests(unittest.TestCase):
         self.assertFalse(self.restored.exists())
 
     def test_unknown_database_migration_is_refused_even_with_matching_hashes(self):
-        with sqlite3.connect(self.database) as connection:
+        with closing(sqlite3.connect(self.database)) as connection, connection:
             connection.execute("INSERT INTO django_migrations(app,name,applied) VALUES('core','9999_future','2026-12-02')")
         future = self.output.parent / 'future.zip'
         export_instance(self.root, future)
@@ -130,7 +131,7 @@ from django.conf import settings
 settings.ALLOWED_HOSTS = ['testserver']
 from django.test import Client
 from django.contrib.auth import get_user_model
-from core.models import HabitLog, Task, BlackboardNote
+from core.models import HabitLog, Task, BlackboardNote, UserSetting
 assert get_user_model().objects.count() == 2
 for username, password, own, foreign in [('synthetic-a','Synthetic-Harbor-729!','A task','B task'), ('synthetic-b','Synthetic-Second-283!','B task','A task')]:
     client = Client()
@@ -144,6 +145,15 @@ assert HabitLog.objects.get().notes == 'current notes'
 assert Task.objects.get(name='A task').actual_minutes == 12
 assert Task.objects.get(name='A task').estimated_minutes == 30
 assert BlackboardNote.objects.get().content == 'saved board'
+first = UserSetting.objects.get(user__username='synthetic-a')
+second = UserSetting.objects.get(user__username='synthetic-b')
+assert (first.theme, first.display_name, first.dashboard_tagline) == ('light', 'Synthetic Life', 'One step today')
+assert first.editor_sizes == {'blackboard-width': 600, 'daily-completed': 450}
+assert (first.dashboard_subtitle, first.show_weekday, first.bookmark_tip_dismissed) == ('One thing at a time', False, True)
+assert first.brand_icon.startswith('data:image/png;base64,') and first.habit_icon.startswith('data:image/png;base64,')
+assert first.avatar_icon.startswith('data:image/png;base64,') and first.avatar_icon != first.brand_icon
+assert first.brand_icon != second.brand_icon and first.habit_icon != first.brand_icon
+assert (second.theme, second.display_name, second.editor_sizes) == ('charcoal', 'Second Space', {})
 '''
         result = subprocess.run([sys.executable, '-B', '-c', worker], cwd=APP, env=env, capture_output=True)
         self.assertEqual(result.returncode, 0, 'Synthetic restored-instance login/business checks failed.')

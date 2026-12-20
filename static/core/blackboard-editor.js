@@ -1,0 +1,357 @@
+/* Reversible paragraph Markdown editing. The saved value is source, not the active DOM. */
+(() => {
+  'use strict';
+  const PREFIX = '<!--bblife-blackboard-markdown:1-->\n';
+  const blockStart = line => /^(?: {0,3}(?:#{1,6}\s|[-+*]\s|\d+\.\s|>\s?|`{3,}|~{3,}|-{3,}\s*$))/.test(line);
+
+  function splitBlocks(source) {
+    const lines = source.replace(/\r\n?/g, '\n').split('\n');
+    const blocks = [];
+    for (let i = 0; i < lines.length;) {
+      const start = i++;
+      const line = lines[start];
+      const fence = line.match(/^ {0,3}(`{3,}|~{3,})/);
+      const list = /^ {0,3}(?:[-+*]|\d+\.)\s/.test(line);
+      const quote = /^ {0,3}>/.test(line);
+      if (fence) {
+        while (i < lines.length) {
+          const close = lines[i++].trim();
+          if (close.length >= fence[1].length && [...close].every(char => char === fence[1][0])) break;
+        }
+      } else if (line.trim() && !/^ {0,3}(?:#{1,6}\s|-{3,}\s*$)/.test(line)) {
+        while (i < lines.length && lines[i].trim()) {
+          const next = lines[i];
+          if (list ? !/^ {0,3}(?:[-+*]|\d+\.)\s/.test(next) : quote ? !/^ {0,3}>/.test(next) : blockStart(next)) break;
+          i++;
+        }
+      }
+      blocks.push({source: lines.slice(start, i).join('\n')});
+    }
+    return blocks;
+  }
+
+  function legacyMarkdown(html) {
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    const container = template.content;
+    const inline = node => {
+      if (node.nodeType === Node.TEXT_NODE) return node.textContent;
+      if (node.nodeType !== Node.ELEMENT_NODE) return '';
+      const value = [...node.childNodes].map(inline).join('');
+      const tag = node.tagName;
+      if (tag === 'BR') return '\n';
+      if (tag === 'P' || tag === 'DIV') return value + '\n';
+      if (tag === 'STRONG' || tag === 'B') return `**${value}**`;
+      if (tag === 'EM' || tag === 'I') return `*${value}*`;
+      if (tag === 'S' || tag === 'DEL') return `~~${value}~~`;
+      if (tag === 'CODE') return '`' + value + '`';
+      if (tag === 'MARK') return `==${value}=={${node.dataset.highlight || 'yellow'}}`;
+      if (tag === 'A') return `[${value}](${node.getAttribute('href') || ''})`;
+      return value;
+    };
+    const block = node => {
+      if (node.nodeType !== Node.ELEMENT_NODE) return inline(node);
+      if (/^H[1-6]$/.test(node.tagName)) return '#'.repeat(Number(node.tagName[1])) + ' ' + inline(node);
+      if (node.tagName === 'PRE') {
+        const value = node.textContent.replace(/\n$/, '');
+        const length = Math.max(3, ...[...value.matchAll(/`+/g)].map(match => match[0].length + 1));
+        const fence = '`'.repeat(length);
+        return `${fence}\n${value}\n${fence}`;
+      }
+      if (node.matches('UL,OL')) return [...node.children].map((item, i) => `${node.tagName === 'OL' ? Number(node.getAttribute('start') || 1) + i + '.' : '-'} ${inline(item)}`).join('\n');
+      if (node.tagName === 'BLOCKQUOTE') return [...node.childNodes].map(child => child.nodeType === Node.ELEMENT_NODE ? block(child) : child.textContent).join('\n').split('\n').map(line => '> ' + line).join('\n');
+      if (node.tagName === 'HR') return '---';
+      if (node.tagName === 'TABLE') {
+        const rows = [...node.rows].map(row => '| ' + [...row.cells].map(cell => inline(cell).replace(/\|/g, '\\|')).join(' | ') + ' |');
+        if (rows.length) rows.splice(1, 0, '| ' + [...node.rows[0].cells].map(() => '---').join(' | ') + ' |');
+        return rows.join('\n');
+      }
+      if ([...node.children].some(child => child.matches('p,div,h1,h2,h3,h4,h5,h6,ul,ol,pre,blockquote,table'))) return [...node.childNodes].map(block).join('\n');
+      return inline(node).replace(/\n$/, '');
+    };
+    return [...container.childNodes].filter(node => node.nodeType !== Node.TEXT_NODE || node.textContent.trim()).map(block).join('\n\n');
+  }
+
+  function renderSource(target, source) {
+    const lines = source.split('\n');
+    if (lines.length >= 2 && /^\|.*\|$/.test(lines[0].trim()) && /^\|?[\s:|-]+\|?$/.test(lines[1]) && lines[1].includes('---')) {
+      target.replaceChildren();
+      const table = document.createElement('table');
+      const cells = line => line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(cell => cell.trim().replace(/\\\|/g, '|'));
+      for (const [index, line] of [lines[0], ...lines.slice(2)].entries()) {
+        const row = (index === 0 ? table.createTHead() : table.tBodies[0] || table.createTBody()).insertRow();
+        for (const text of cells(line)) {
+          const cell = document.createElement(index === 0 ? 'th' : 'td');
+          window.BBMarkdown.appendInline(cell, text); row.append(cell);
+        }
+      }
+      target.append(table);
+    } else window.BBMarkdown.renderMarkdown(target, source);
+  }
+
+  function sourceSelection(model, range) {
+    const source = model.source;
+    const hidden = [];
+    const fence = source.match(/^ {0,3}(`{3,}|~{3,})[^\n]*(?:\n|$)/);
+    if (fence) {
+      hidden.push([0, fence[0].length]);
+      const lastLine = source.lastIndexOf('\n') + 1;
+      const closing = source.slice(lastLine).trim();
+      if (closing.length >= fence[1].length && [...closing].every(char => char === fence[1][0])) hidden.push([lastLine, source.length]);
+    } else {
+      for (const match of source.matchAll(/^ {0,3}(?:#{1,6}[ \t]+|[-+*][ \t]+|\d+\.[ \t]+|>[ \t]?)/gm)) hidden.push([match.index, match.index + match[0].length]);
+      for (const match of source.matchAll(/\]\(https?:\/\/[^\s)]+\)|==\{(?:yellow|green|blue|pink)\}/g)) hidden.push([match.index, match.index + match[0].length]);
+    }
+    const walker = document.createTreeWalker(model.host, NodeFilter.SHOW_TEXT);
+    const segments = [];
+    let cursor = 0, visible = 0;
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const text = node.textContent;
+      if (!text.length) continue;
+      let matched = text;
+      let index = -1;
+      while (matched.length) {
+        index = source.indexOf(matched, cursor);
+        while (index >= 0 && !(node.parentElement.closest('code') && !fence) && hidden.some(([start, end]) => index < end && index + matched.length > start)) index = source.indexOf(matched, index + 1);
+        if (index >= 0 || !matched.endsWith('\n')) break;
+        matched = matched.slice(0, -1);
+      }
+      if (index < 0) return null;
+      segments.push({visible, length: text.length, source: index, matched: matched.length});
+      visible += text.length; cursor = index + matched.length;
+    }
+    if (!segments.length) return null;
+    const offset = (node, position) => {
+      const before = document.createRange();
+      before.selectNodeContents(model.host); before.setEnd(node, position);
+      return before.toString().length;
+    };
+    const mapOffset = (position, ending) => {
+      const segment = segments.find(item => ending ? position <= item.visible + item.length : position < item.visible + item.length) || segments.at(-1);
+      return segment.source + Math.max(0, Math.min(segment.matched, position - segment.visible));
+    };
+    return [mapOffset(offset(range.startContainer, range.startOffset), false), mapOffset(offset(range.endContainer, range.endOffset), true)];
+  }
+
+  window.initBlackboardMarkdown = (editor, initial) => {
+    let models = [];
+    let active = null;
+    let pointerStart = null;
+    let pointerDragged = false;
+    editor.addEventListener('pointerdown', event => {
+      pointerStart = {x: event.clientX, y: event.clientY};
+      pointerDragged = false;
+    }, true);
+    const trackSelection = event => {
+      if (pointerStart && Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) > 4) pointerDragged = true;
+    };
+    editor.addEventListener('pointermove', trackSelection, true);
+    document.addEventListener('pointerup', event => {
+      if (!pointerStart) return;
+      trackSelection(event); pointerStart = null;
+      // A drag may end outside the editor and never dispatch a click on it.
+      // Wait until the browser has finalized the native selection and click.
+      if (pointerDragged) requestAnimationFrame(transferSelection);
+    }, true);
+    document.addEventListener('pointercancel', () => { pointerStart = null; pointerDragged = false; }, true);
+    const selecting = event => event.detail > 0 && pointerDragged;
+    editor.contentEditable = 'false';
+    editor.setAttribute('role', 'group');
+    editor.setAttribute('aria-label', '黑板');
+    editor.classList.add('blackboard-markdown');
+    const value = () => {
+      const source = models.map(model => model === active?.model ? active.input.value : model.source).join('\n');
+      return source.trim() ? PREFIX + source : '';
+    };
+    const notify = () => editor.dispatchEvent(new Event('input', {bubbles: true}));
+    const mirror = () => {
+      const {input, highlight, model, host} = active;
+      model.source = input.value;
+      const heading = input.value.match(/^(#{1,6})\s/);
+      host.dataset.heading = heading ? heading[1].length : '';
+      highlight.replaceChildren();
+      const markers = /(^#{1,6}[ \t]+|^[-+>][ \t]+|^\d+\.[ \t]+|\*\*|__|~~|`+|\*|_)/gm;
+      let start = 0;
+      for (const match of input.value.matchAll(markers)) {
+        highlight.append(document.createTextNode(input.value.slice(start, match.index)));
+        const span = document.createElement('span'); span.className = 'md-source-marker'; span.textContent = match[0];
+        highlight.append(span); start = match.index + match[0].length;
+      }
+      highlight.append(document.createTextNode(input.value.slice(start) + '\n'));
+    };
+    const show = model => {
+      model.host.replaceChildren();
+      model.host.classList.remove('is-editing');
+      delete model.host.dataset.heading;
+      model.host.tabIndex = 0;
+      model.host.setAttribute('role', 'button');
+      model.host.setAttribute('aria-label', model.source.trim() ? '编辑段落：' + model.source.replace(/\s+/g, ' ').slice(0, 60) : '编辑空白段落');
+      renderSource(model.host, model.source);
+      if (!model.source.trim()) model.host.classList.add('is-empty');
+      else model.host.classList.remove('is-empty');
+    };
+    const finish = () => {
+      if (!active) return;
+      const previous = active;
+      previous.model.source = previous.input.value;
+      active = null;
+      const parts = splitBlocks(previous.model.source);
+      if (parts.length > 1) {
+        const index = models.indexOf(previous.model);
+        models.splice(index, 1, ...parts);
+        previous.host.replaceWith(...parts.map(add));
+        return parts.at(-1);
+      }
+      show(previous.model);
+      return previous.model;
+    };
+    const activate = (model, offset = model.source.length, endOffset = offset, direction = 'none') => {
+      if (active?.model === model) return;
+      finish();
+      const host = model.host;
+      host.replaceChildren(); host.classList.add('is-editing');
+      host.removeAttribute('role'); host.removeAttribute('tabindex');
+      const wrap = document.createElement('div'); wrap.className = 'md-source-wrap';
+      const highlight = document.createElement('div'); highlight.className = 'md-source-mirror'; highlight.setAttribute('aria-hidden', 'true');
+      const input = document.createElement('textarea'); input.className = 'md-source-area'; input.rows = 1;
+      input.setAttribute('aria-label', '编辑当前段落 Markdown'); input.spellcheck = false; input.value = model.source;
+      wrap.append(highlight, input); host.append(wrap);
+      active = {model, host, input, highlight};
+      mirror(); input.focus(); input.setSelectionRange(offset, endOffset, direction);
+      input.addEventListener('input', mirror);
+      input.addEventListener('compositionend', () => { mirror(); notify(); });
+      input.addEventListener('blur', () => { if (active?.input === input) finish(); });
+      input.addEventListener('keydown', event => {
+        if (event.isComposing || event.keyCode === 229) return;
+        if (event.key === 'Escape') {
+          event.preventDefault(); const rendered = finish(); rendered?.host.focus(); return;
+        }
+        const currentIndex = models.indexOf(model);
+        const startPosition = input.selectionStart, endPosition = input.selectionEnd;
+        if (event.key === 'Backspace' && startPosition === 0 && endPosition === 0 && currentIndex > 0) {
+          event.preventDefault();
+          const previous = models[currentIndex - 1], boundary = previous.source.length;
+          previous.source += input.value;
+          active = null; models.splice(currentIndex, 1); host.remove(); show(previous);
+          activate(previous, boundary); notify(); return;
+        }
+        if (event.key === 'Delete' && startPosition === input.value.length && endPosition === startPosition && currentIndex < models.length - 1) {
+          event.preventDefault(); const next = models[currentIndex + 1];
+          input.value += next.source; input.setSelectionRange(startPosition, startPosition);
+          models.splice(currentIndex + 1, 1); next.host.remove(); mirror(); notify(); return;
+        }
+        if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'b') {
+          event.preventDefault();
+          const start = input.selectionStart, end = input.selectionEnd;
+          const selected = input.value.slice(start, end);
+          if (selected.startsWith('**') && selected.endsWith('**') && selected.length > 4) {
+            input.setRangeText(selected.slice(2, -2), start, end, 'select');
+          } else if (input.value.slice(Math.max(0, start - 2), start) === '**' && input.value.slice(end, end + 2) === '**') {
+            input.value = input.value.slice(0, start - 2) + selected + input.value.slice(end + 2);
+            input.setSelectionRange(start - 2, end - 2);
+          } else {
+            input.setRangeText('**' + selected + '**', start, end, 'select');
+            input.setSelectionRange(start + 2, end + 2);
+          }
+          mirror(); notify(); return;
+        }
+        if (event.key !== 'Enter' || event.shiftKey) return;
+        const source = input.value;
+        const start = input.selectionStart, end = input.selectionEnd;
+        const code = source.match(/^ {0,3}(`{3,}|~{3,})/);
+        if (code) {
+          const last = source.slice(0, start).split('\n').at(-1).trim();
+          if (!(start === source.length && source.includes('\n') && last.length >= code[1].length && [...last].every(char => char === code[1][0]))) return;
+          event.preventDefault(); insertAfter(model, ''); return;
+        }
+        const lineStart = source.lastIndexOf('\n', start - 1) + 1;
+        const line = source.slice(lineStart, start);
+        const list = line.match(/^( {0,3})([-+*]|\d+\.)[ \t]+(.*)$/);
+        if (list && start === end) {
+          event.preventDefault();
+          if (!list[3].trim()) {
+            input.value = source.slice(0, lineStart).replace(/\n$/, '') + source.slice(end);
+            model.source = input.value; insertAfter(model, '');
+          } else {
+            const marker = /\d/.test(list[2]) ? Number.parseInt(list[2], 10) + 1 + '.' : list[2];
+            input.setRangeText('\n' + list[1] + marker + ' ', start, end, 'end'); mirror(); notify();
+          }
+          return;
+        }
+        event.preventDefault();
+        input.value = source.slice(0, start); model.source = input.value;
+        insertAfter(model, source.slice(end));
+      });
+    };
+    const add = model => {
+      const host = document.createElement('div'); host.className = 'md-block'; model.host = host;
+      host.addEventListener('click', event => {
+        if (active?.model === model || selecting(event)) return;
+        let offset = model.source.length;
+        const caret = document.caretRangeFromPoint?.(event.clientX, event.clientY);
+        if (caret?.startContainer.nodeType === Node.TEXT_NODE && host.contains(caret.startContainer)) {
+          const index = model.source.indexOf(caret.startContainer.textContent);
+          if (index >= 0) offset = index + caret.startOffset;
+        }
+        activate(model, offset);
+      });
+      host.addEventListener('keydown', event => {
+        if (event.target !== host) return;
+        if (active?.model !== model && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); activate(model); }
+      });
+      show(model); return host;
+    };
+    const insertAfter = (model, source) => {
+      const anchor = finish() || model;
+      const next = {source};
+      models.splice(models.indexOf(anchor) + 1, 0, next);
+      anchor.host.after(add(next)); activate(next, 0); notify();
+    };
+    function transferSelection() {
+      if (active?.input === document.activeElement || !editor.isConnected) return;
+      const selection = window.getSelection();
+      if (!selection?.rangeCount || selection.isCollapsed) return;
+      const range = selection.getRangeAt(0);
+      if (!editor.contains(range.startContainer) || !editor.contains(range.endContainer)) return;
+      const selected = models.filter(item => range.intersectsNode(item.host));
+      if (!selected.length || selected.some(item => item === active?.model)) return;
+      const first = selected[0], last = selected.at(-1);
+      const endpoint = (model, atEnd) => {
+        const clipped = range.cloneRange();
+        clipped.selectNodeContents(model.host);
+        if (model.host.contains(range.startContainer)) clipped.setStart(range.startContainer, range.startOffset);
+        if (model.host.contains(range.endContainer)) clipped.setEnd(range.endContainer, range.endOffset);
+        if (!model.source.trim()) return 0;
+        const mapped = sourceSelection(model, clipped);
+        return mapped ? mapped[atEnd ? 1 : 0] : null;
+      };
+      const start = endpoint(first, false), end = endpoint(last, true);
+      if (start === null || end === null) return;
+      const endOffset = selected.slice(0, -1).reduce((total, item) => total + item.source.length + 1, 0) + end;
+      if (start === endOffset) return;
+      const direction = selection.anchorNode === range.startContainer && selection.anchorOffset === range.startOffset ? 'forward' : 'backward';
+      finish();
+      // Joining preserves the serialized source; leaving the editor splits blocks again.
+      first.source = selected.map(item => item.source).join('\n');
+      models.splice(models.indexOf(first), selected.length, first);
+      selected.slice(1).forEach(item => item.host.remove());
+      activate(first, start, endOffset, direction);
+    }
+    const load = stored => {
+      active = null;
+      const source = stored.startsWith(PREFIX) ? stored.slice(PREFIX.length) : /<(?:p|div|br|h[1-6]|strong|b|em|i|s|ul|ol|pre|blockquote|table|a|code|hr)(?:\s|>)/i.test(stored) ? legacyMarkdown(stored) : stored;
+      models = splitBlocks(source);
+      editor.replaceChildren(...models.map(add));
+    };
+    // Clicking empty space at the bottom creates an editable paragraph.
+    editor.addEventListener('click', event => {
+      if (event.target !== editor || selecting(event)) return;
+      const last = models.at(-1);
+      if (last.source.trim()) insertAfter(last, '');
+      else activate(last);
+    });
+    load(initial);
+    return {serialize: value, load};
+  };
+})();

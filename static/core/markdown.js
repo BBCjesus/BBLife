@@ -17,8 +17,9 @@ function markdownLines(markdown) {
 }
 
 function appendInline(node, line) {
-  const tokens = /(==[^=\n]+==(?:\{[a-z]+\})?|__[^_]+__|_[^_]+_|\*\*\*.+?\*\*\*|\*\*.+?\*\*|\*[^*]+\*|\x60[^\x60]+\x60|\[[^\]]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>]+)/g;
+  const tokens = /(~~[^~\n]+~~|==[^=\n]+==(?:\{[a-z]+\})?|__[^_]+__|_[^_]+_|\*\*\*.+?\*\*\*|\*\*.+?\*\*|\*[^*]+\*|\x60[^\x60]+\x60|\[[^\]]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>]+)/g;
   for (const part of line.split(tokens)) {
+    if (part.startsWith('~~') && part.endsWith('~~') && part.length > 4) { const strike = element('s'); appendInline(strike, part.slice(2, -2)); node.append(strike); continue; }
     const highlight = part.match(/^==([^=\n]+)==(?:\{(yellow|green|blue|pink)\})?$/);
     if (highlight) {
       const mark = element('mark');

@@ -40,12 +40,7 @@ if backup_root is not None and (not backup_root.strip() or not Path(backup_root)
 BROWSER_BACKUP_ROOT = Path(backup_root) if backup_root is not None else None
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
-AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
-    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
-    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
-]
+AUTH_PASSWORD_VALIDATORS = []
 LANGUAGE_CODE = "zh-hans"
 TIME_ZONE = runtime.get("DJANGO_TIME_ZONE", "Asia/Shanghai")
 USE_I18N = True

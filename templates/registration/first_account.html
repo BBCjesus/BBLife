@@ -1,8 +1,8 @@
 {% load static %}<!doctype html>
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>首次使用 · BB Life</title><link rel="stylesheet" href="{% static 'core/app.css' %}?v=20261202themegreen"></head>
-<body class="login-body"><main class="login-card">
-  <div class="brand login-brand"><img class="brand-mark" src="{% static 'core/bb-mark-white.png' %}" alt=""><span>BB Life</span></div>
+<body class="login-body" data-theme="{{ lifeos_theme }}"><main class="login-card">
+  <div class="brand login-brand"><img class="brand-mark" src="{% static 'core/default-logo.png' %}" alt=""><span>BB Life</span></div>
   <h1>创建本地账户</h1>
   <p class="muted">首次使用，请设置用户名和密码。账户与数据保存在这台电脑，无需联网或邮箱。</p>
   <form method="post">{% csrf_token %}

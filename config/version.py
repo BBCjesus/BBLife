@@ -1,7 +1,7 @@
-"""Application identity; development builds are not public release artifacts."""
+"""Application identity shared by package, instance receipts and update checks."""
 import re
 
-VERSION = '1.0.0-dev'
+VERSION = '1.0.0'
 
 
 def version_tuple(value):

@@ -1,3 +1,4 @@
+--- django-5.2.20.dist-info/licenses/LICENSE ---
 Copyright (c) Django Software Foundation and individual contributors.
 All rights reserved.
 
@@ -27,7 +28,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
---- Included Python license ---
+--- django-5.2.20.dist-info/licenses/LICENSE.python ---
 Django is licensed under the three-clause BSD license; see the file
 LICENSE for details.
 
