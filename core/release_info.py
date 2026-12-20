@@ -3,6 +3,7 @@ from pathlib import Path
 
 FEEDBACK_EMAIL = 'bbchaos@yeah.net'
 GITHUB_URL = 'https://github.com/BBCjesus/BBLife'
+WEBSITE_URL = 'https://www.bbchaos.com'
 LICENSE_TEXT = (Path(__file__).resolve().parent.parent / 'LICENSE.txt').read_text(encoding='utf-8')
 THIRD_PARTY_COMPONENTS = [
     {'name': 'Python', 'version': '3.14.11', 'license': 'PSF License / 附带组件许可', 'url': '/static/core/licenses/python.txt'},

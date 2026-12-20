@@ -25,7 +25,7 @@ from .rich_text import review_rich_html, rich_text_to_plain, sanitize_rich_text
 from .blackboard_format import markdown_value
 from .review_calendar import review_calendar
 from config.version import VERSION
-from .release_info import FEEDBACK_EMAIL, GITHUB_URL, LICENSE_TEXT, THIRD_PARTY_COMPONENTS
+from .release_info import FEEDBACK_EMAIL, GITHUB_URL, WEBSITE_URL, LICENSE_TEXT, THIRD_PARTY_COMPONENTS
 from .ui import DASHBOARD_ITEMS, NAV_ITEMS, normalize_order, normalize_selection, visible_ids
 
 REMINDER_DAY_CHOICES = tuple((days, "到期当天" if days == 0 else f"提前 {days} 天") for days in range(31))
@@ -1114,4 +1114,4 @@ def settings_page(request):
     visible_set = set(dashboard_visible)
     database_path = Path(settings.DATABASES["default"]["NAME"])
     instance_root = str(database_path.parent.parent) if database_path.name == "db.sqlite3" and database_path.parent.name == "data" else ""
-    return render(request, "core/settings.html", {"appearance_form": appearance_form, "application_version": VERSION, "database_path": str(database_path), "instance_root": instance_root, "preview_mode": getattr(settings, "BBLIFE_PREVIEW", False), "license_text": LICENSE_TEXT, "third_party_components": THIRD_PARTY_COMPONENTS, "feedback_email": FEEDBACK_EMAIL, "github_url": GITHUB_URL, "setting": setting, "navigation_items": [{"id": key, "label": nav_by_id[key][1]} for key in navigation_order], "dashboard_items": [{"id": key, "label": dashboard_by_id[key][1], "visible": key in visible_set, "width": dashboard_widths.get(key, "full" if key in {"stats", "weekly"} else "half"), "resizable": key not in {"stats", "weekly"}} for key in dashboard_order], "navigation_order": ",".join(navigation_order), "dashboard_order": ",".join(dashboard_order), "dashboard_visible": ",".join(dashboard_visible)})
+    return render(request, "core/settings.html", {"appearance_form": appearance_form, "application_version": VERSION, "database_path": str(database_path), "instance_root": instance_root, "preview_mode": getattr(settings, "BBLIFE_PREVIEW", False), "license_text": LICENSE_TEXT, "third_party_components": THIRD_PARTY_COMPONENTS, "feedback_email": FEEDBACK_EMAIL, "github_url": GITHUB_URL, "website_url": WEBSITE_URL, "setting": setting, "navigation_items": [{"id": key, "label": nav_by_id[key][1]} for key in navigation_order], "dashboard_items": [{"id": key, "label": dashboard_by_id[key][1], "visible": key in visible_set, "width": dashboard_widths.get(key, "full" if key in {"stats", "weekly"} else "half"), "resizable": key not in {"stats", "weekly"}} for key in dashboard_order], "navigation_order": ",".join(navigation_order), "dashboard_order": ",".join(dashboard_order), "dashboard_visible": ",".join(dashboard_visible)})

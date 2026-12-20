@@ -19,6 +19,7 @@ sys.path.insert(0, str(SOURCE))
 sys.dont_write_bytecode = True
 from config.environment import KEYS
 from config.version import VERSION
+from core.release_info import WEBSITE_URL
 from scripts.build_windows_source_payload import source_files, source_fingerprint, WINDOWS_FILES
 
 
@@ -149,7 +150,7 @@ def main():
               'python': manifest['python_version'], 'payload_files': len(expected), 'tests': checked['tests'],
               'source_fingerprint': checked['source_fingerprint'], 'hashes_and_source_match': True,
               'actual_http_export_import_undo_password_checks': True, 'offline_license_links': 9,
-              'production_accessed': False, 'website_pending': True}
+              'production_accessed': False, 'website_pending': False, 'website_url': WEBSITE_URL}
     if args.archive:
         output = candidate.parent / (candidate.name + '.zip')
         with zipfile.ZipFile(output, 'x', compression=zipfile.ZIP_DEFLATED) as zipped:

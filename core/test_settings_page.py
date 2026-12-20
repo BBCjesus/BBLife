@@ -20,11 +20,12 @@ class SettingsPageTests(TestCase):
         for text in (VERSION, '导出数据', '查看导出步骤', '导入数据', '查看导入步骤',
                      'BBLife 免费使用许可', 'ZPL-2.1', '/static/core/licenses/python.txt',
                      '/static/core/licenses/waitress.txt', '/static/core/licenses/whitenoise.txt',
-                     '联系我们', '网站：待定',
+                     '联系我们', 'href="https://www.bbchaos.com"', 'www.bbchaos.com',
                      'mailto:bbchaos@yeah.net', 'https://github.com/BBCjesus/BBLife',
                      'id="layout-settings-form"', 'data-sortable-list="dashboard_order"'):
             self.assertContains(response, text)
         self.assertNotContains(response, 'settings-grid')
+        self.assertNotContains(response, '开发预览版，尚未公开发行。')
         self.assertNotContains(response, '/settings/domains/')
 
     def test_theme_save_returns_to_appearance(self):
