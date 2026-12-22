@@ -317,7 +317,7 @@
         const list = line.match(/^( {0,3})([-+*]|\d+\.)[ \t]+(.*)$/);
         if (list && start === end) {
           event.preventDefault();
-          if (!list[3].trim()) {
+          if (!list[3].trim() && !/^\d+\.$/.test(list[2])) {
             input.value = source.slice(0, lineStart).replace(/\n$/, '') + source.slice(end);
             model.source = input.value; insertAfter(model, '');
           } else {

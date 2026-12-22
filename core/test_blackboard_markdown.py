@@ -32,6 +32,13 @@ class BlackboardMarkdownTests(TestCase):
         page = self.client.get(reverse('today'))
         self.assertEqual(page.context['blackboard_editor_content'], MARKDOWN_PREFIX + raw)
 
+    def test_empty_numbered_items_survive_save_and_reload(self):
+        raw = MARKDOWN_PREFIX + '1. \n2. item\n3. '
+        response = self.client.post(reverse('blackboard_note_save'), {'content': raw}, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(BlackboardNote.objects.get().content, raw)
+        self.assertEqual(self.client.get(reverse('today')).context['blackboard_editor_content'], raw)
+
     def test_markdown_html_is_escaped_in_the_page(self):
         raw = '<img src=x onerror=alert(1)>\n<script>alert(2)</script>'
         self.client.post(reverse('blackboard_note_save'), {'content': MARKDOWN_PREFIX + raw})
