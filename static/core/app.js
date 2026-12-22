@@ -477,11 +477,32 @@ document.addEventListener("DOMContentLoaded", () => {
 
 function initBlackboardResize(editor) {
   const sizes = window.bblifeEditorSizes.values;
-  if (sizes['blackboard-width']) editor.style.width = `${sizes['blackboard-width']}px`;
-  if (sizes['blackboard-height']) editor.style.height = `${sizes['blackboard-height']}px`;
+  editor.style.width = '100%';
+  let manualHeight = sizes['blackboard-height'] || 0;
+  let manualResize = false;
+  let resizeFrame;
+  const fit = () => {
+    cancelAnimationFrame(resizeFrame);
+    resizeFrame = requestAnimationFrame(() => {
+      if (pointerStart) return;
+      if (manualResize) {
+        editor.style.height = `${manualHeight}px`;
+        editor.style.overflowY = 'auto';
+        return;
+      }
+      editor.style.overflowY = 'hidden';
+      editor.style.height = 'auto';
+      const style = getComputedStyle(editor);
+      const borders = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+      editor.style.height = `${Math.max(manualHeight, editor.scrollHeight + borders)}px`;
+      editor.scrollTop = 0;
+    });
+  };
 
   let pointerStart = null;
-  editor.addEventListener("pointerdown", () => {
+  editor.addEventListener("pointerdown", event => {
+    const box = editor.getBoundingClientRect();
+    if (event.clientX < box.right - 20 || event.clientY < box.bottom - 20) return;
     pointerStart = { width: editor.offsetWidth, height: editor.offsetHeight };
   });
   document.addEventListener("pointerup", () => {
@@ -489,8 +510,17 @@ function initBlackboardResize(editor) {
     const changed = Math.abs(editor.offsetWidth - pointerStart.width) > 1 || Math.abs(editor.offsetHeight - pointerStart.height) > 1;
     pointerStart = null;
     if (!changed) return;
-    window.bblifeEditorSizes.save({'blackboard-width': editor.offsetWidth, 'blackboard-height': editor.offsetHeight}, editor);
+    manualHeight = editor.offsetHeight;
+    manualResize = true;
+    window.bblifeEditorSizes.save({'blackboard-height': manualHeight}, editor);
+    fit();
   });
+  new MutationObserver(fit).observe(editor, {subtree: true, childList: true, characterData: true});
+  let width = editor.clientWidth;
+  new ResizeObserver(() => {
+    if (width !== editor.clientWidth) { width = editor.clientWidth; fit(); }
+  }).observe(editor);
+  fit();
 }
 
 document.addEventListener("submit", async (event) => {

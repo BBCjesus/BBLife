@@ -18,6 +18,25 @@ class LocalStartTests(unittest.TestCase):
         upgrade = patch.object(start_local, 'ensure_current', side_effect=lambda root, *args, **kwargs: root)
         self.upgrade = upgrade.start()
         self.addCleanup(upgrade.stop)
+        existing = patch.object(start_local, 'open_existing', return_value=False)
+        existing.start()
+        self.addCleanup(existing.stop)
+
+    def test_running_selected_instance_only_opens_browser(self):
+        self.data.mkdir()
+        with patch.object(start_local, 'open_existing', return_value=True) as existing, \
+                patch.object(start_local, 'start_prepared_app') as start:
+            self.assertEqual(start_local.main(['--instance-root', str(self.data)]), 0)
+        existing.assert_called_once_with(self.data, start_local.APP, 8000)
+        start.assert_not_called()
+        self.upgrade.assert_not_called()
+
+    def test_check_does_not_open_running_instance(self):
+        self.data.mkdir()
+        with patch.object(start_local, 'open_existing') as existing, \
+                patch.object(start_local, 'start_prepared_app', return_value=0):
+            self.assertEqual(start_local.main(['--instance-root', str(self.data), '--check']), 0)
+        existing.assert_not_called()
 
     def test_first_start_initializes_before_selecting_new_data(self):
         with patch.object(start_local, 'APP', self.app), \

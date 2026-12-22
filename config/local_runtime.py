@@ -115,7 +115,7 @@ def managed_listener(server, instance_root, app_root, environ=None):
     worker = threading.Thread(target=watch, daemon=True)
     worker.start()
     try:
-        yield
+        yield generation
     finally:
         finished.set()
         worker.join(timeout=1)

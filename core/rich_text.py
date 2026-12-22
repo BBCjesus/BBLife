@@ -20,7 +20,7 @@ class _RichTextSanitizer(HTMLParser):
             return
         if tag == "mark":
             color = dict(attrs).get("data-highlight", "yellow")
-            if color not in {"yellow", "green", "blue", "pink"}:
+            if color not in {"yellow", "red", "green", "blue", "pink"}:
                 color = "yellow"
             self.parts.append(f'<mark data-highlight="{color}">')
         elif tag == "a":

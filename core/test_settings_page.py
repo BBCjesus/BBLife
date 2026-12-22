@@ -2,6 +2,7 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+import json
 
 from config.version import VERSION
 from .models import UserSetting
@@ -11,6 +12,19 @@ class SettingsPageTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(username='settings-preview-owner')
         self.client.force_login(self.user)
+
+    def test_blackboard_defaults_to_full_row_and_manual_half_width_is_preserved(self):
+        response = self.client.get(reverse('today'))
+        self.assertEqual(json.loads(response.context['dashboard_widths_json'])['blackboard'], 'full')
+        setting, _ = UserSetting.objects.get_or_create(user=self.user)
+        setting.dashboard_widths = json.dumps({'blackboard': 'half'})
+        setting.save(update_fields=['dashboard_widths'])
+        response = self.client.get(reverse('today'))
+        self.assertEqual(json.loads(response.context['dashboard_widths_json'])['blackboard'], 'half')
+        response = self.client.get(reverse('settings'))
+        blackboard = next(item for item in response.context['dashboard_items'] if item['id'] == 'blackboard')
+        self.assertTrue(blackboard['resizable'])
+        self.assertEqual(blackboard['width'], 'half')
 
     def test_categories_release_information_and_existing_controls(self):
         response = self.client.get(reverse('settings'))

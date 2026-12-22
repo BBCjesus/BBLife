@@ -100,7 +100,7 @@
       if (closing.length >= fence[1].length && [...closing].every(char => char === fence[1][0])) hidden.push([lastLine, source.length]);
     } else {
       for (const match of source.matchAll(/^ {0,3}(?:#{1,6}[ \t]+|[-+*][ \t]+|\d+\.[ \t]+|>[ \t]?)/gm)) hidden.push([match.index, match.index + match[0].length]);
-      for (const match of source.matchAll(/\]\(https?:\/\/[^\s)]+\)|==\{(?:yellow|green|blue|pink)\}/g)) hidden.push([match.index, match.index + match[0].length]);
+      for (const match of source.matchAll(/\]\(https?:\/\/[^\s)]+\)|==\{(?:yellow|red|green|blue|pink)\}/g)) hidden.push([match.index, match.index + match[0].length]);
     }
     const walker = document.createTreeWalker(model.host, NodeFilter.SHOW_TEXT);
     const segments = [];
@@ -121,7 +121,7 @@
       segments.push({visible, length: text.length, source: index, matched: matched.length});
       visible += text.length; cursor = index + matched.length;
     }
-    if (!segments.length) return null;
+    if (!segments.length) return model.host.querySelector('hr') ? [0, source.length] : null;
     const offset = (node, position) => {
       const before = document.createRange();
       before.selectNodeContents(model.host); before.setEnd(node, position);
@@ -134,14 +134,32 @@
     return [mapOffset(offset(range.startContainer, range.startOffset), false), mapOffset(offset(range.endContainer, range.endOffset), true)];
   }
 
+  function caretRect(highlight, position) {
+    const walker = document.createTreeWalker(highlight, NodeFilter.SHOW_TEXT);
+    let remaining = position;
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (remaining > node.length) { remaining -= node.length; continue; }
+      const range = document.createRange();
+      range.setStart(node, remaining); range.collapse(true);
+      const marker = document.createElement('span'); marker.textContent = '\u200b';
+      range.insertNode(marker);
+      const rect = marker.getBoundingClientRect();
+      marker.remove(); highlight.normalize();
+      return rect;
+    }
+  }
+
   window.initBlackboardMarkdown = (editor, initial) => {
     let models = [];
     let active = null;
     let pointerStart = null;
     let pointerDragged = false;
+    let history = [], historyIndex = -1, restoring = false, lastEdit = null;
     editor.addEventListener('pointerdown', event => {
-      pointerStart = {x: event.clientX, y: event.clientY};
+      pointerStart = {x: event.clientX, y: event.clientY, input: event.target === active?.input ? active.input : null};
       pointerDragged = false;
+      lastEdit = null;
     }, true);
     const trackSelection = event => {
       if (pointerStart && Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) > 4) pointerDragged = true;
@@ -149,10 +167,10 @@
     editor.addEventListener('pointermove', trackSelection, true);
     document.addEventListener('pointerup', event => {
       if (!pointerStart) return;
+      const origin = pointerStart.input;
       trackSelection(event); pointerStart = null;
-      // A drag may end outside the editor and never dispatch a click on it.
-      // Wait until the browser has finalized the native selection and click.
-      if (pointerDragged) requestAnimationFrame(transferSelection);
+      // Transfer only after native selection and click have settled, including outside releases.
+      if (pointerDragged) requestAnimationFrame(() => { if (!transferInputDrag(origin, event)) transferSelection(); });
     }, true);
     document.addEventListener('pointercancel', () => { pointerStart = null; pointerDragged = false; }, true);
     const selecting = event => event.detail > 0 && pointerDragged;
@@ -169,7 +187,8 @@
       const {input, highlight, model, host} = active;
       model.source = input.value;
       const heading = input.value.match(/^(#{1,6})\s/);
-      host.dataset.heading = heading ? heading[1].length : '';
+      host.dataset.heading = heading && !input.value.includes('\n') ? heading[1].length : '';
+      host.style.removeProperty('min-height');
       highlight.replaceChildren();
       const markers = /(^#{1,6}[ \t]+|^[-+>][ \t]+|^\d+\.[ \t]+|\*\*|__|~~|`+|\*|_)/gm;
       let start = 0;
@@ -183,6 +202,7 @@
     const show = model => {
       model.host.replaceChildren();
       model.host.classList.remove('is-editing');
+      model.host.style.removeProperty('min-height');
       delete model.host.dataset.heading;
       model.host.tabIndex = 0;
       model.host.setAttribute('role', 'button');
@@ -220,6 +240,7 @@
       active = {model, host, input, highlight};
       mirror(); input.focus(); input.setSelectionRange(offset, endOffset, direction);
       input.addEventListener('input', mirror);
+      input.addEventListener('pointerdown', () => { if (active?.input === input) delete active.verticalColumn; });
       input.addEventListener('compositionend', () => { mirror(); notify(); });
       input.addEventListener('blur', () => { if (active?.input === input) finish(); });
       input.addEventListener('keydown', event => {
@@ -229,6 +250,32 @@
         }
         const currentIndex = models.indexOf(model);
         const startPosition = input.selectionStart, endPosition = input.selectionEnd;
+        const vertical = event.key === 'ArrowUp' || event.key === 'ArrowDown';
+        if (!vertical) delete active.verticalColumn;
+        if (vertical && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && startPosition === endPosition) {
+          const down = event.key === 'ArrowDown';
+          const current = caretRect(highlight, startPosition);
+          const edge = caretRect(highlight, down ? input.value.length : 0);
+          const next = models[currentIndex + (down ? 1 : -1)];
+          if (next && Math.abs(current.top - edge.top) < 1) {
+            event.preventDefault();
+            const column = active.verticalColumn ?? current.left - input.getBoundingClientRect().left;
+            activate(next, down ? 0 : next.source.length);
+            const target = active;
+            const boundary = down ? 0 : target.input.value.length;
+            const first = caretRect(target.highlight, boundary);
+            let closest = boundary, distance = Infinity;
+            for (let position = boundary; position >= 0 && position <= target.input.value.length; position += down ? 1 : -1) {
+              const rect = caretRect(target.highlight, position);
+              if (Math.abs(rect.top - first.top) >= 1) break;
+              const offset = Math.abs(rect.left - target.input.getBoundingClientRect().left - column);
+              if (offset < distance) { closest = position; distance = offset; }
+            }
+            target.input.setSelectionRange(closest, closest);
+            target.verticalColumn = column;
+            return;
+          }
+        }
         if (event.key === 'Backspace' && startPosition === 0 && endPosition === 0 && currentIndex > 0) {
           event.preventDefault();
           const previous = models[currentIndex - 1], boundary = previous.source.length;
@@ -308,6 +355,31 @@
       models.splice(models.indexOf(anchor) + 1, 0, next);
       anchor.host.after(add(next)); activate(next, 0); notify();
     };
+    function transferInputDrag(input, event) {
+      if (!input || active?.input !== input) return false;
+      const caret = document.caretRangeFromPoint?.(event.clientX, event.clientY);
+      if (!caret || !editor.contains(caret.startContainer)) return false;
+      const target = models.find(model => model.host.contains(caret.startContainer));
+      if (!target || target === active.model) return false;
+      const mapped = target.source.trim() ? sourceSelection(target, caret) : [0, 0];
+      if (!mapped) return false;
+      const originIndex = models.indexOf(active.model), targetIndex = models.indexOf(target);
+      const backward = targetIndex < originIndex;
+      const anchor = input.selectionDirection === 'backward' ? input.selectionEnd : input.selectionStart;
+      const selected = models.slice(Math.min(originIndex, targetIndex), Math.max(originIndex, targetIndex) + 1);
+      const offset = model => selected.slice(0, selected.indexOf(model)).reduce((sum, item) => sum + item.source.length + 1, 0);
+      const start = backward ? mapped[0] : offset(active.model) + anchor;
+      const end = backward ? offset(active.model) + anchor : offset(target) + mapped[1];
+      const height = selected.at(-1).host.getBoundingClientRect().bottom - selected[0].host.getBoundingClientRect().top;
+      active = null;
+      const first = selected[0];
+      first.source = selected.map(model => model.source).join('\n');
+      models.splice(models.indexOf(first), selected.length, first);
+      selected.slice(1).forEach(model => model.host.remove());
+      activate(first, start, end, backward ? 'backward' : 'forward');
+      first.host.style.minHeight = height + 'px';
+      return true;
+    }
     function transferSelection() {
       if (active?.input === document.activeElement || !editor.isConnected) return;
       const selection = window.getSelection();
@@ -331,23 +403,78 @@
       const endOffset = selected.slice(0, -1).reduce((total, item) => total + item.source.length + 1, 0) + end;
       if (start === endOffset) return;
       const direction = selection.anchorNode === range.startContainer && selection.anchorOffset === range.startOffset ? 'forward' : 'backward';
+      const height = last.host.getBoundingClientRect().bottom - first.host.getBoundingClientRect().top;
       finish();
       // Joining preserves the serialized source; leaving the editor splits blocks again.
       first.source = selected.map(item => item.source).join('\n');
       models.splice(models.indexOf(first), selected.length, first);
       selected.slice(1).forEach(item => item.host.remove());
       activate(first, start, endOffset, direction);
+      // Preserve the selected region's footprint until the next edit or blur.
+      first.host.style.minHeight = height + 'px';
     }
-    const load = stored => {
+    const snapshot = () => ({
+      source: models.map(model => model === active?.model ? active.input.value : model.source).join('\n'),
+      offset: active ? models.slice(0, models.indexOf(active.model)).reduce((total, model) => total + model.source.length + 1, 0) + active.input.selectionStart : 0,
+    });
+    const load = (stored, resetHistory = true) => {
       active = null;
       const source = stored.startsWith(PREFIX) ? stored.slice(PREFIX.length) : /<(?:p|div|br|h[1-6]|strong|b|em|i|s|ul|ol|pre|blockquote|table|a|code|hr)(?:\s|>)/i.test(stored) ? legacyMarkdown(stored) : stored;
       models = splitBlocks(source);
       editor.replaceChildren(...models.map(add));
+      if (resetHistory) { history = [snapshot()]; historyIndex = 0; lastEdit = null; }
     };
+    editor.addEventListener('beforeinput', () => {
+      if (!restoring && history[historyIndex]?.source === snapshot().source) history[historyIndex] = snapshot();
+    });
+    editor.addEventListener('input', event => {
+      if (restoring || event.isComposing) return;
+      const state = snapshot();
+      if (history[historyIndex]?.source === state.source) return;
+      const type = event.inputType;
+      const now = Date.now();
+      const grouped = type && /^(insertText|deleteContentBackward|deleteContentForward)$/.test(type)
+        && lastEdit?.type === type && now - lastEdit.time < 750 && historyIndex === history.length - 1;
+      if (grouped) history[historyIndex] = state;
+      else {
+        history.splice(historyIndex + 1);
+        history.push(state);
+        if (history.length > 100) history.shift();
+        historyIndex = history.length - 1;
+      }
+      lastEdit = {type, time: now};
+    });
+    editor.addEventListener('keydown', event => {
+      if (event.isComposing || event.keyCode === 229) return;
+      const command = (event.ctrlKey || event.metaKey) && !event.altKey;
+      const undo = command && event.key.toLowerCase() === 'z' && !event.shiftKey;
+      const redo = command && (event.key.toLowerCase() === 'y' || (event.key.toLowerCase() === 'z' && event.shiftKey));
+      if (undo || redo) {
+        event.preventDefault(); event.stopPropagation();
+        const next = historyIndex + (undo ? -1 : 1);
+        if (next < 0 || next >= history.length) return;
+        restoring = true;
+        try {
+          historyIndex = next;
+          const state = history[next];
+          load(PREFIX + state.source, false);
+          let offset = state.offset;
+          for (const model of models) {
+            if (offset <= model.source.length || model === models.at(-1)) { activate(model, Math.min(offset, model.source.length)); break; }
+            offset -= model.source.length + 1;
+          }
+          notify();
+        } finally { restoring = false; lastEdit = null; }
+        return;
+      }
+      if (history[historyIndex]?.source === snapshot().source) history[historyIndex] = snapshot();
+      if (command || !['Backspace', 'Delete'].includes(event.key) && event.key.length !== 1) lastEdit = null;
+    }, true);
     // Clicking empty space at the bottom creates an editable paragraph.
     editor.addEventListener('click', event => {
       if (event.target !== editor || selecting(event)) return;
       const last = models.at(-1);
+      if (event.clientY < last.host.getBoundingClientRect().bottom) return;
       if (last.source.trim()) insertAfter(last, '');
       else activate(last);
     });

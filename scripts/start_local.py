@@ -12,6 +12,8 @@ from config.local_selection import SelectionError, selected_instance_root
 from config.local_data import DataOperationError, ensure_current
 from config.instance import StartupError
 from scripts.start_production import main as start_prepared_app
+from scripts.local_browser import open_existing
+from config.local_runtime import RuntimeStopError
 
 
 def main(argv=None):
@@ -35,8 +37,10 @@ def main(argv=None):
             initialize_instance(root, APP)
             print(f'首次使用的数据目录已创建：{root}')
         if not args.check:
+            if open_existing(root, APP, args.port):
+                return 0
             root = ensure_current(root, APP, port=args.port)
-    except (InitializationError, SelectionError, DataOperationError, StartupError, OSError) as error:
+    except (InitializationError, SelectionError, DataOperationError, StartupError, RuntimeStopError, OSError) as error:
         print(str(error), file=sys.stderr)
         return 1
     return start_prepared_app(['--instance-root', str(root), '--separate-app',
