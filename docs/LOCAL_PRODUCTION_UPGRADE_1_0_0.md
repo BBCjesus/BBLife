@@ -40,3 +40,10 @@
 已验证4883发布文件、一致性备份及迁移、完整性/外键/核心及账户表聚合数量、正式预检、8000登录页HTTP、最新静态资源、协作停止及再次启动、数据工具选择路径；另外完成升级后的独立ZIP备份。没有读取/重置用户密码或代用户写业务内容，实际账户登录和内容保存由用户确认。服务保留运行，非开机自启，无网络/防火墙变更。
 
 执行回执：本机忽略的`build/windows-public-1.0.0-final/personal-cutover.json`和production/releases对应deployment.json；旧程序回退材料位置记录其中。维护入口已新增production/维护手册/08-当前1.0.0运行入口.md并在00入口提示新状态。回退需要先保护新版新写入，再停服恢复旧库、旧入口及旧active记录，不能只换旧代码；不要直接双击保护目录里的旧BAT（其相对目录已改变）。
+
+
+## 2026-12-22程序修复更新（当前现役，优先于旧程序路径）
+
+2026-12-22黑板/启动修复已交付：用户确认18086试用通过，源码c1ab98a已合入本地main。自用现役程序为工程根releases/bblife-1.0.0-c1ab98a/app及同级runtime，production的五个BAT文件位置不变，目标已更新。数据库/.env/数据选择保持，0063无迁移；4880程序文件、4568运行时文件、前置一致性保护ZIP及摘要、正式预检/6静态/HTTP/停止重开/重复启动打开检查通过。检查后正式库摘要和聚合数量不变，未代登录或写业务。旧程序和入口/active回退材料保留；公版ZIP不变，小米不部署。实际本机回执build/personal-blackboard-update-report.json及active.json。正式账户使用仍请用户反馈。
+
+数据始终为production/data/db.sqlite3，本轮不迁移或替换数据库，不修改原.env及production-local-state的数据选择。新程序清单/deployment位于production/releases/bblife-1.0.0-c1ab98a；旧4d54cbb程序目录保留。保护材料的位置仅记录本机active/deployment及忽略回执，不把数据备份上传GitHub。
