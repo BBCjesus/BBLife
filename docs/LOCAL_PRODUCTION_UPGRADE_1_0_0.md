@@ -47,3 +47,8 @@
 2026-12-22黑板/启动修复已交付：用户确认18086试用通过，源码c1ab98a已合入本地main。自用现役程序为工程根releases/bblife-1.0.0-c1ab98a/app及同级runtime，production的五个BAT文件位置不变，目标已更新。数据库/.env/数据选择保持，0063无迁移；4880程序文件、4568运行时文件、前置一致性保护ZIP及摘要、正式预检/6静态/HTTP/停止重开/重复启动打开检查通过。检查后正式库摘要和聚合数量不变，未代登录或写业务。旧程序和入口/active回退材料保留；公版ZIP不变，小米不部署。实际本机回执build/personal-blackboard-update-report.json及active.json。正式账户使用仍请用户反馈。
 
 数据始终为production/data/db.sqlite3，本轮不迁移或替换数据库，不修改原.env及production-local-state的数据选择。新程序清单/deployment位于production/releases/bblife-1.0.0-c1ab98a；旧4d54cbb程序目录保留。保护材料的位置仅记录本机active/deployment及忽略回执，不把数据备份上传GitHub。
+
+
+## 2026-12-22编号定向修复（当前现役）
+
+2026-12-22编号修复交付：空有序列表Enter单行判断修复已合入main，应用源e712268。按本轮明确授权，已一致性备份后将自用程序切至工程根releases/bblife-1.0.0-e712268/app及同级runtime；生产数据/.env/选择记录/网址不变，0063无迁移。7条浏览器与1项保存刷新检查通过；正式预检、静态、HTTP、停止重开及重复启动检查通过，数据库摘要/聚合数量不变。五个BAT位置不变，旧程序和保护材料保留，公版ZIP/小米不动。本机回执build/personal-numbered-list-update-report.json及active.json。
