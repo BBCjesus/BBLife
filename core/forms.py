@@ -135,6 +135,8 @@ class TaskForm(StyledModelForm):
         weekly_plans = WeeklyFocusTask.objects.filter(user=user, weekly_review__user=user)
         if not self.instance.pk:
             self.fields["status"].initial = Task.Status.DOING
+            if not self.is_bound and "start_time" not in (kwargs.get("initial") or {}):
+                self.initial["start_time"] = timezone.localtime().replace(second=0, microsecond=0)
             projects = projects.exclude(status=Project.Status.DONE)
             weekly_plans = weekly_plans.exclude(status=WeeklyFocusTask.Status.DONE)
         self.fields["project"].queryset = projects
