@@ -9,6 +9,29 @@ from config.environment import load_runtime_config
 from config.instance import StartupError, reject_links, check_database
 
 
+def operation_lock(root=Path('/instance')):
+    """Held by Gunicorn's master or one offline maintenance process."""
+    path = Path(root) / 'data/.operation.lock'
+    reject_links(path)
+    handle = path.open('a+b')
+    try:
+        if os.name == 'nt':
+            import msvcrt
+            handle.seek(0)
+            if not handle.read(1):
+                handle.write(b'0')
+                handle.flush()
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BaseException:
+        handle.close()
+        raise StartupError('Instance is in use; stop its service before maintenance.') from None
+    return handle
+
+
 def configure(root=Path('/instance'), require_database=True):
     root = Path(root)
     if not root.is_absolute():
@@ -60,6 +83,9 @@ def preflight(root=Path('/instance')):
     django.setup()
     from django.db.migrations.loader import MigrationLoader
     check_database(database, MigrationLoader(None).disk_migrations)
+    from django.contrib.auth import get_user_model
+    if not get_user_model().objects.filter(is_active=True).exists():
+        raise StartupError('An active account must be prepared offline before startup.')
     if not (APP / 'staticfiles/core/app.css').is_file():
         raise StartupError('Collected application static files missing.')
     return database

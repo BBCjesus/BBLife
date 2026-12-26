@@ -1,0 +1,52 @@
+# Source-build distribution. The historical compose.yaml is validation-only.
+name: ${BBLIFE_PROJECT:-bblife}
+services:
+  app:
+    image: ${BBLIFE_IMAGE:?Set a unique local release tag}
+    build:
+      context: ..
+      args:
+        SOURCE_COMMIT: ${BBLIFE_SOURCE_COMMIT:?Set the source commit}
+    platform: linux/amd64
+    init: true
+    user: "1000:1000"
+    read_only: true
+    restart: unless-stopped
+    stop_grace_period: 40s
+    cpus: 2.0
+    mem_limit: 512m
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports:
+      - "${BBLIFE_BIND_IP:-127.0.0.1}:${BBLIFE_PORT:-8441}:8441"
+    volumes:
+      - type: bind
+        source: ${BBLIFE_INSTANCE:?Set the prepared instance absolute path}/config
+        target: /instance/config
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${BBLIFE_INSTANCE}/data
+        target: /instance/data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${BBLIFE_INSTANCE}/browser-backups
+        target: /instance/browser-backups
+        bind:
+          create_host_path: false
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m,mode=1777
+    healthcheck:
+      test: [CMD, python, -B, deploy/healthcheck.py]
+      interval: 30s
+      timeout: 8s
+      start_period: 15s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

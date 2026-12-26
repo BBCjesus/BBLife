@@ -15,3 +15,13 @@ accesslog = '-'
 access_log_format = '%(s)s %(L)s'
 umask = 0o077
 worker_tmp_dir = '/tmp'
+
+
+def on_starting(server):
+    # The master retains this handle through all worker lifetimes. An offline
+    # command must never modify data while this instance is serving requests.
+    from deploy.server_runtime import operation_lock, preflight
+    server.bblife_operation_lock = operation_lock()
+    preflight()
+    from django.db import connections
+    connections.close_all()

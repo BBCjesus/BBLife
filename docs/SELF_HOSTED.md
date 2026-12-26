@@ -1,4 +1,12 @@
-# Docker 适配当前 main（2026-12-20）
+# 自托管文档入口
+
+2026-12-26 后续浏览器/局域网验收完成：按用户具体授权临时绑定两个局域网端口，Windows Edge InPrivate 直连与代理登录、黑板编辑保存刷新、退出重登及内容一致性通过，使用已有测试CA信任，无证书绕过。临时容器已停止、端口关闭、验收窗口已关闭；其他小米服务和Windows自用环境未改。见[本轮验证后续段](DOCKER_VALIDATION_20261226.md)。下段“人工浏览器和真实网络入口待验收”为首轮历史状态。
+
+2026-12-26 后续隔离验证已完成：37项Linux定向、真实Docker/Compose重建、Nginx代理HTTPS登录保存及备份恢复/显式升级副本通过；无日常服务部署或镜像发布，其他小米容器状态前后一致，Windows未操作。详见[本轮验证记录](DOCKER_VALIDATION_20261226.md)，人工浏览器和真实网络入口仍待验收。
+
+2026-12-26：本轮面向可分发的 Docker 自托管源码与文档，使用 `deploy/compose.selfhost.yaml` 和 `deploy/selfhost.py`；详见 [安装部署](DOCKER_INSTALL.md)、[维护与恢复](DOCKER_MAINTENANCE.md)、[架构说明](DOCKER_ARCHITECTURE.md)。暂不部署、不发布镜像。下文保留历史测试证据，不是当前通用安装操作；特别是 `initialize.py`、`backup.py`、`restore_verify.py` 和 `compose.yaml` 仍为历史虚构验证专用，不应对实际个人数据使用。
+
+# 历史：Docker 适配当前 main（2026-12-20）
 
 本轮从 `main` 的 `8727776` 创建 `codex/docker-main-20261220`，移植原 `feature/bblife-xiaomi-compose` 的独立服务器入口；共用当前1.0.0应用、0063迁移和静态资源，不维护另一套业务代码。当前仅适配和虚构数据验证，不部署、不替换现有服务，不修改Windows自用入口、正式数据或公版ZIP。用户确认小米BBLife仅为测试数据，并授权隔离构建与一次性容器验证。
 

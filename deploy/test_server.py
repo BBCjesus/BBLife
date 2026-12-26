@@ -101,6 +101,23 @@ class ServerSecurityTests(TestCase):
         self.assertEqual(response.status_code, 301)
         self.assertTrue(response['Location'].startswith('https://'))
 
+    def test_forwarded_scheme_cannot_promote_plain_http_to_https(self):
+        response = self.client.get('/accounts/login/', HTTP_X_FORWARDED_PROTO='https')
+        self.assertEqual(response.status_code, 301)
+
+    @override_settings(ALLOWED_HOSTS=['life.example.com'])
+    def test_proxy_preserved_host_allows_same_origin_login_and_rejects_foreign_origin(self):
+        client = Client(enforce_csrf_checks=True)
+        page = client.get('/accounts/login/', secure=True, HTTP_HOST='life.example.com')
+        token = page.cookies[server_settings.CSRF_COOKIE_NAME].value
+        fields = {'username': 'prepared-user', 'password': '1', 'csrfmiddlewaretoken': token}
+        self.assertEqual(client.post('/accounts/login/', fields, secure=True,
+                                     HTTP_HOST='life.example.com',
+                                     HTTP_ORIGIN='https://foreign.invalid').status_code, 403)
+        self.assertEqual(client.post('/accounts/login/', fields, secure=True,
+                                     HTTP_HOST='life.example.com',
+                                     HTTP_ORIGIN='https://life.example.com').status_code, 302)
+
     def test_csrf_rejects_missing_token_and_foreign_origin(self):
         client = Client(enforce_csrf_checks=True)
         self.assertEqual(client.post('/accounts/login/', {'username': 'test'}, secure=True).status_code, 403)
