@@ -1,5 +1,7 @@
 # BBLife 项目协作约定
 
+RN现役状态同步（依据运维侧2026-12-27记录）：RN life.bbchaos.com为唯一日常主数据，Windows production据迁移记录已停止保留，不同时写入；仓库/GitHub仍为唯一应用源码。RN镜像bblife:rn-89b96fe1-20261227，基线89b96fe，交付包203文件与Git一致，无业务分叉。正式根/srv/bblife/production/rn-20261227a，项目bblife-rn-production，后端127.0.0.1:18443；CPU0.5/512MiB/unless-stopped，生产覆盖禁止现场build/pull。内部TLS和备份维护器固定校验镜像/项目/挂载，升级须同步审阅；旧trial名称不表示虚构实例。RN04:00/小米04:15北京时间业务备份、各14份成功批次，记录为手动实跑已通过、首个夜间触发待确认。本次仅同步文档，未连接RN复验；此前SSH公钥认证未通过，不读取凭据或绕过认证。详见docs/RN_PRODUCTION_STATE.md及本机H:/Engineering/VPS/BBLIFE_PRODUCTION_OPERATIONS.md、BBLIFE_AUTOBACKUP_OPERATIONS.md。下列Windows为唯一正式实例/尚未部署RN等描述均为历史；不据本次同步自动部署、恢复、调整网络或备份。
+
 2026-12-26源码收尾：用户已授权审阅无问题后提交、合入main并推送GitHub，取代下列暂不提交推送状态。提交前审阅见docs/DOCKER_REVIEW_20261226.md；仅整理维护/验收说明，无运行代码新改，复用既有Linux37项与局域网浏览器证据并核对源码摘要。仍不部署日常服务、不发布镜像，不操作Windows自用或小米其他服务。实际Git结果以最终提交与远端核对为准。
 
 2026-12-26局域网/浏览器续验已完成：用户明确恢复误按Esc后的验收，独立虚构实例临时绑定192.168.5.13:18445直连/18446代理；复用原测试证书与Windows现有CA信任，不装新根、不读私钥、不绕过警告。Windows Edge InPrivate代理/直连登录、黑板保存刷新、退出重登及跨入口内容一致性通过。验收窗口已关闭，专用容器已停止保留、两端口关闭；其他容器状态/启动时间/重启次数/端口映射前后一致，未操作Windows正式程序/数据/安装包，无日常部署/镜像发布/提交推送。回执build/selfhost-validation-20261226/lan-browser-report.json，公开记录docs/DOCKER_VALIDATION_20261226.md后续段。此前待浏览器验收描述均为历史；公网/新设备证书安装/其他浏览器仍未验收。
