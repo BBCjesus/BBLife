@@ -1,6 +1,6 @@
 # BBLife V1.0
 
-当前个人日常实例已迁移到 RN：[life.bbchaos.com](https://life.bbchaos.com/)，RN 是唯一持续写入的主数据源；Windows 原实例据迁移记录已停止并保留，不要同时启动编辑。应用源码仍统一在本仓库维护，RN 不是独立业务分叉。现役身份、自动备份、证书及升级约束见 [RN 正式状态](docs/RN_PRODUCTION_STATE.md)。本段依据 RN 运维侧 2026-12-27 记录与本机交付包核对，未重新连接服务器核验；下述旧日期状态仅作历史。
+当前个人日常实例已迁移到 RN：[life.bbchaos.com](https://life.bbchaos.com/)，RN 是唯一持续写入的主数据源；Windows 原实例据迁移记录已停止并保留，不要同时启动编辑。应用源码统一在本仓库维护，RN 的后续数据库只读探测补丁已收回统一源码，见 [Docker 源码对齐](docs/RN_DOCKER_ALIGNMENT.md)。现役身份、自动备份、证书及升级约束见 [RN 正式状态](docs/RN_PRODUCTION_STATE.md)。状态依据 RN 运维侧迁移和后续记录及本机交付材料，SSH 本次未通过认证，未实时核验服务器；下述旧日期状态仅作历史。
 
 Docker 自托管源码与文档：支持 Linux amd64、个人独立实例、局域网 HTTPS 和域名经现有反向代理访问。入口：[安装部署](docs/DOCKER_INSTALL.md) · [维护、备份恢复与升级](docs/DOCKER_MAINTENANCE.md) · [架构说明](docs/DOCKER_ARCHITECTURE.md)。小米 37 项 Linux 定向、Docker/Nginx 隔离集成及 Windows Edge InPrivate 真实局域网验收通过，见[历史验证](docs/DOCKER_VALIDATION_20261226.md)。该轮仅隔离验证、未部署日常服务或发布镜像；后续 RN 正式迁移以顶部当前状态为准，不将旧验收扩大为新设备证书安装或所有平台验收。
 

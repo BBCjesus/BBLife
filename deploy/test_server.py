@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from server_runtime import configure, StartupError
 from restore_verify import restore
 from backup import digest
-from django.test import TestCase, Client, override_settings
+from django.test import TestCase, SimpleTestCase, Client, override_settings
 from config import server_settings
 
 
@@ -138,6 +138,63 @@ class ServerSecurityTests(TestCase):
         self.assertTrue(cookie['secure'])
         self.assertTrue(cookie['httponly'])
         self.assertNotEqual(server_settings.SESSION_COOKIE_NAME, 'sessionid')
+
+
+@override_settings(**SERVER_OPTIONS)
+class ServerReadinessTests(SimpleTestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.database = Path(temporary.name) / 'synthetic.sqlite3'
+        selected = override_settings(DATABASES={'default': {
+            'ENGINE': 'django.db.backends.sqlite3', 'NAME': self.database}})
+        selected.enable()
+        self.addCleanup(selected.disable)
+
+    def unavailable(self):
+        response = self.client.get('/__ready__/', secure=True)
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json(), {'status': 'unavailable'})
+        self.assertEqual(response['Cache-Control'], 'no-store')
+        self.assertNotIn(str(self.database), response.content.decode())
+
+    def test_missing_file_is_not_created_and_health_stays_available(self):
+        self.unavailable()
+        self.assertFalse(self.database.exists())
+        self.assertEqual(self.client.get('/__health__/', secure=True).status_code, 200)
+
+    def test_missing_table_is_unavailable(self):
+        with closing(sqlite3.connect(self.database)) as connection:
+            connection.execute('CREATE TABLE unrelated (id INTEGER)')
+        self.unavailable()
+
+    def test_empty_required_table_is_readable_without_modifying_database(self):
+        with closing(sqlite3.connect(self.database)) as connection:
+            connection.execute('CREATE TABLE auth_user (id INTEGER)')
+        before = self.database.read_bytes()
+        response = self.client.get('/__ready__/', secure=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {'status': 'ok'})
+        self.assertEqual(response['Cache-Control'], 'no-store')
+        self.assertEqual(self.database.read_bytes(), before)
+
+    def test_corrupt_database_is_unavailable(self):
+        self.database.write_bytes(b'synthetic corrupt database')
+        self.unavailable()
+
+    def test_exclusive_lock_is_unavailable(self):
+        with closing(sqlite3.connect(self.database)) as connection:
+            connection.execute('CREATE TABLE auth_user (id INTEGER)')
+            connection.commit()
+            connection.execute('BEGIN EXCLUSIVE')
+            self.unavailable()
+            connection.rollback()
+
+    def test_permission_error_is_redacted_and_post_is_rejected(self):
+        with patch('config.server_urls.sqlite3.connect', side_effect=sqlite3.OperationalError('synthetic secret detail')):
+            self.unavailable()
+        self.assertEqual(self.client.post('/__ready__/', secure=True).status_code, 405)
+        self.assertFalse(self.database.exists())
 
 
 class RestoreSafetyTests(unittest.TestCase):

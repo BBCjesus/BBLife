@@ -130,6 +130,8 @@ dc ps
 
 ### 域名与已有 Nginx
 
+数据库可读性探测 `/__ready__` 和 `/__ready__/` 只供私有监控，示例中对两种形式均返回 404。保持原有 `/__health__/` 容器健康检查，不为监控开放后端公网端口；探测能力与限制见 [RN Docker 源码对齐](RN_DOCKER_ALIGNMENT.md)。
+
 `deploy/nginx.selfhost.example.conf` 面向与 Docker 同一宿主机运行的现有 Nginx，按实际域名、浏览器端证书和路径调整后纳入用户已有代理配置。该示例只提供 443 HTTPS；若需要 80 跳转，应在现有代理上将 HTTP 直接跳转到 HTTPS，不能转发明文访问到应用。公网 DNS、证书续期、访问策略与登录限流由部署者管理；BBLife 不包含这些平台服务。
 
 上游为 `https://127.0.0.1:8441`，开启证书校验，使用实例 `ca.crt`，按 `localhost` 验证上游名，保留浏览器 Host。不要改成 `proxy_ssl_verify off` 或添加通配可信来源。其依据见 [Nginx 上游 TLS 官方说明](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_ssl_verify)。

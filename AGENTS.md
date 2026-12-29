@@ -1,5 +1,7 @@
 # BBLife 项目协作约定
 
+RN后续源码对齐：起点本地/GitHub main2254936；运维侧记录已于2026-12-28部署bblife:rn-89b96fe1-db-readiness-20261228，镜像ID 8ef3f99bf77d316f802cbefb81e70ac82a839cee0ffbe8e732b37a35ae89f4d4，原a80c镜像仅回退。唯一应用差异config/server_urls.py已原样收回统一源码（规范化SHA256 16c76a89f42d449b469d0aea683d9fc36b2e103c1daa968b789f7242ce37d3f4），新增/__ready__/只读SQLite探测，health仍不读库；本机19项服务器定向通过，通用Nginx示例拒绝两种ready公网形式。小米备份现为/data/backup/rn/bblife-data（Windows W:/rn/bblife-data），灾备记录确认12/28业务定时副本及隔离恢复健康通过，恢复后浏览器仍待验收。本轮SSH公钥认证仍失败，现役身份依运维记录非实时读取；不重启部署、不改正式数据/维护器/镜像，仅源码文档同步GitHub。详见docs/RN_DOCKER_ALIGNMENT.md与RN_PRODUCTION_STATE.md；下段“无应用差异”“首夜待确认”等为旧快照。
+
 RN现役状态同步（依据运维侧2026-12-27记录）：RN life.bbchaos.com为唯一日常主数据，Windows production据迁移记录已停止保留，不同时写入；仓库/GitHub仍为唯一应用源码。RN镜像bblife:rn-89b96fe1-20261227，基线89b96fe，交付包203文件与Git一致，无业务分叉。正式根/srv/bblife/production/rn-20261227a，项目bblife-rn-production，后端127.0.0.1:18443；CPU0.5/512MiB/unless-stopped，生产覆盖禁止现场build/pull。内部TLS和备份维护器固定校验镜像/项目/挂载，升级须同步审阅；旧trial名称不表示虚构实例。RN04:00/小米04:15北京时间业务备份、各14份成功批次，记录为手动实跑已通过、首个夜间触发待确认。本次仅同步文档，未连接RN复验；此前SSH公钥认证未通过，不读取凭据或绕过认证。详见docs/RN_PRODUCTION_STATE.md及本机H:/Engineering/VPS/BBLIFE_PRODUCTION_OPERATIONS.md、BBLIFE_AUTOBACKUP_OPERATIONS.md。下列Windows为唯一正式实例/尚未部署RN等描述均为历史；不据本次同步自动部署、恢复、调整网络或备份。
 
 2026-12-26源码收尾：用户已授权审阅无问题后提交、合入main并推送GitHub，取代下列暂不提交推送状态。提交前审阅见docs/DOCKER_REVIEW_20261226.md；仅整理维护/验收说明，无运行代码新改，复用既有Linux37项与局域网浏览器证据并核对源码摘要。仍不部署日常服务、不发布镜像，不操作Windows自用或小米其他服务。实际Git结果以最终提交与远端核对为准。
