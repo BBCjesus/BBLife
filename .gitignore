@@ -1,4 +1,3 @@
-# BBLife candidate only: not installed in H:/GPT/lifeos.
 # Python environments, caches, packaging and tests
 .venv/
 venv/
@@ -133,3 +132,6 @@ System Volume Information/
 *~
 *.swp
 *.swo
+
+# Maintainer-only context and handoff; never publish or package
+/.maintenance/

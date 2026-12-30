@@ -1,5 +1,7 @@
 """Container layout contract, separate from the Windows instance contract."""
 import os
+import json
+import ipaddress
 from pathlib import Path
 import sys
 
@@ -7,6 +9,20 @@ APP = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(APP))
 from config.environment import load_runtime_config
 from config.instance import StartupError, reject_links, check_database
+
+HTTP_MARKER = 'lan-http.json'
+HTTP_PROFILE = {'version': 1, 'transport': 'http', 'scope': 'lan'}
+
+
+def validate_http_hosts(hosts):
+    networks = ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '127.0.0.0/8')
+    for host in hosts:
+        try:
+            address = ipaddress.IPv4Address(host)
+        except ValueError:
+            raise StartupError('LAN HTTP requires explicit private or loopback IPv4 hosts.') from None
+        if not any(address in ipaddress.IPv4Network(network) for network in networks):
+            raise StartupError('LAN HTTP requires explicit private or loopback IPv4 hosts.')
 
 
 def operation_lock(root=Path('/instance')):
@@ -32,7 +48,9 @@ def operation_lock(root=Path('/instance')):
     return handle
 
 
-def configure(root=Path('/instance'), require_database=True):
+def configure(root=Path('/instance'), require_database=True, *, transport='https'):
+    if transport not in {'http', 'https'}:
+        raise StartupError('Unknown server transport.')
     root = Path(root)
     if not root.is_absolute():
         raise StartupError('An absolute instance root is required.')
@@ -44,10 +62,21 @@ def configure(root=Path('/instance'), require_database=True):
     selected = os.environ.get('BBLIFE_ENV_FILE')
     if selected is not None and Path(selected) != config:
         raise StartupError('Conflicting instance configuration.')
-    if os.environ.get('DJANGO_SETTINGS_MODULE') not in (None, 'config.server_settings'):
+    settings_module = 'config.server_http_settings' if transport == 'http' else 'config.server_settings'
+    if os.environ.get('DJANGO_SETTINGS_MODULE') not in (None, settings_module):
         raise StartupError('Conflicting settings selection.')
+    marker = root / 'config' / HTTP_MARKER
+    reject_links(marker)
+    if transport == 'http':
+        try:
+            if json.loads(marker.read_text(encoding='utf-8')) != HTTP_PROFILE:
+                raise ValueError
+        except (OSError, ValueError):
+            raise StartupError('An explicitly prepared LAN HTTP instance is required.') from None
+    elif marker.exists():
+        raise StartupError('HTTP instances require the explicit HTTP entry; no automatic protocol switch.')
     os.environ['BBLIFE_ENV_FILE'] = str(config)
-    os.environ['DJANGO_SETTINGS_MODULE'] = 'config.server_settings'
+    os.environ['DJANGO_SETTINGS_MODULE'] = settings_module
     values = load_runtime_config(APP)
     if len(values.get('DJANGO_SECRET_KEY', '')) < 50:
         raise StartupError('A persistent server secret of at least 50 characters is required.')
@@ -56,6 +85,8 @@ def configure(root=Path('/instance'), require_database=True):
     hosts = {h.strip() for h in values.get('DJANGO_ALLOWED_HOSTS', '').split(',') if h.strip()}
     if not hosts or any('*' in h or '://' in h or '/' in h for h in hosts):
         raise StartupError('Explicit allowed hosts required.')
+    if transport == 'http':
+        validate_http_hosts(hosts)
     for key, expected in [('DJANGO_DATABASE_PATH', root / 'data/db.sqlite3'),
                           ('DJANGO_BROWSER_BACKUP_ROOT', root / 'browser-backups')]:
         actual = Path(values.get(key, ''))
@@ -66,19 +97,20 @@ def configure(root=Path('/instance'), require_database=True):
         reject_links(directory)
         if not directory.is_dir():
             raise StartupError('Prepared data, export and static directories required.')
-    for name in ('server.crt', 'server.key', 'ca.crt'):
-        item = root / 'config' / name
-        reject_links(item)
-        if not item.is_file():
-            raise StartupError('Prepared TLS files required.')
+    if transport == 'https':
+        for name in ('server.crt', 'server.key', 'ca.crt'):
+            item = root / 'config' / name
+            reject_links(item)
+            if not item.is_file():
+                raise StartupError('Prepared TLS files required.')
     database = root / 'data/db.sqlite3'
     if require_database and not database.is_file():
         raise StartupError('Existing database required; normal startup never creates or migrates it.')
     return database
 
 
-def preflight(root=Path('/instance')):
-    database = configure(root)
+def preflight(root=Path('/instance'), *, transport='https'):
+    database = configure(root, transport=transport)
     import django
     django.setup()
     from django.db.migrations.loader import MigrationLoader

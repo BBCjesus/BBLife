@@ -18,7 +18,7 @@ from config.environment import KEYS
 from config.instance import reject_links
 
 
-def prepare(root, hosts, time_zone='Asia/Shanghai'):
+def prepare(root, hosts, time_zone='Asia/Shanghai', *, transport='https'):
     """Host-side only: reserve a NEW directory and persist configuration, not TLS."""
     root = Path(root)
     if not root.is_absolute():
@@ -31,6 +31,11 @@ def prepare(root, hosts, time_zone='Asia/Shanghai'):
         raise ValueError('Keep instance data outside the source tree.')
     if not hosts or any(not re.fullmatch(r'[A-Za-z0-9.-]+', h) for h in hosts):
         raise ValueError('Supply explicit DNS names or IPv4 addresses without ports.')
+    if transport not in {'http', 'https'}:
+        raise ValueError('Unknown server transport.')
+    if transport == 'http':
+        from server_runtime import validate_http_hosts
+        validate_http_hosts(hosts)
     ZoneInfo(time_zone)
     root.mkdir(mode=0o700)
     for name in ('config', 'data', 'browser-backups'):
@@ -45,6 +50,12 @@ def prepare(root, hosts, time_zone='Asia/Shanghai'):
     }
     with (root / 'config/runtime.env').open('x', encoding='utf-8') as stream:
         stream.write(''.join(f'{key}={value}\n' for key, value in values.items()))
+    if transport == 'http':
+        import json
+        from server_runtime import HTTP_MARKER, HTTP_PROFILE
+        with (root / 'config' / HTTP_MARKER).open('x', encoding='utf-8') as stream:
+            json.dump(HTTP_PROFILE, stream)
+            stream.write('\n')
 
 
 def read_password():
@@ -91,9 +102,9 @@ def create_account(username, password):
     return user
 
 
-def initialize(root, username, password):
+def initialize(root, username, password, *, transport='https'):
     from server_runtime import configure, preflight
-    configure(root, require_database=False)
+    configure(root, require_database=False, transport=transport)
     with operation(root):
         require_empty_data(root)
         import django
@@ -106,21 +117,21 @@ def initialize(root, username, password):
         from django.core.management import call_command
         call_command('migrate', interactive=False, verbosity=0)
         create_account(username, password)
-        preflight(root)
+        preflight(root, transport=transport)
 
 
-def backup(root, output):
+def backup(root, output, *, transport='https'):
     from server_runtime import preflight
     from core.instance_backup import export_instance
     with operation(root):
-        preflight(root)
+        preflight(root, transport=transport)
         export_instance(root, output)
 
 
-def restore(root, source, upgrade=False):
+def restore(root, source, upgrade=False, *, transport='https'):
     from server_runtime import configure, preflight
     from core.instance_restore import restore_instance
-    configure(root, require_database=False)
+    configure(root, require_database=False, transport=transport)
     with operation(root):
         require_empty_data(root)
         # The existing importer checks archive paths, hashes, SQLite and migration
@@ -133,13 +144,13 @@ def restore(root, source, upgrade=False):
             database = root / 'data/db.sqlite3'
             with (staged / 'data/db.sqlite3').open('rb') as incoming, database.open('xb') as outgoing:
                 shutil.copyfileobj(incoming, outgoing)
-            preflight(root)
+            preflight(root, transport=transport)
 
 
-def reset_password(root, username, password):
+def reset_password(root, username, password, *, transport='https'):
     from server_runtime import preflight
     with operation(root):
-        preflight(root)
+        preflight(root, transport=transport)
         from django.contrib.auth import get_user_model
         from django.contrib.sessions.models import Session
         from django.db import transaction
@@ -160,8 +171,10 @@ def main():
     command.add_argument('--root', type=Path, required=True)
     command.add_argument('--host', action='append', required=True)
     command.add_argument('--time-zone', default='Asia/Shanghai')
+    command.add_argument('--http', action='store_true', help='Prepare a trusted LAN HTTP profile without TLS')
     for name in ('initialize', 'backup', 'restore', 'reset-password'):
         command = sub.add_parser(name)
+        command.add_argument('--http', action='store_true', help='Only for explicitly prepared LAN HTTP instances')
         if name in ('initialize', 'reset-password'):
             command.add_argument('--username', required=True)
         elif name == 'backup':
@@ -173,15 +186,15 @@ def main():
     root = Path('/instance')
     try:
         if args.action == 'prepare':
-            prepare(args.root, args.host, args.time_zone)
+            prepare(args.root, args.host, args.time_zone, transport='http' if args.http else 'https')
         elif args.action == 'initialize':
-            initialize(root, args.username, read_password())
+            initialize(root, args.username, read_password(), transport='http' if args.http else 'https')
         elif args.action == 'backup':
-            backup(root, args.output)
+            backup(root, args.output, transport='http' if args.http else 'https')
         elif args.action == 'restore':
-            restore(root, args.source, args.upgrade)
+            restore(root, args.source, args.upgrade, transport='http' if args.http else 'https')
         else:
-            reset_password(root, args.username, read_password())
+            reset_password(root, args.username, read_password(), transport='http' if args.http else 'https')
     except (Exception, KeyboardInterrupt):
         print('Operation failed. Check arguments, stopped service, permissions and matching release. '
               'Existing data is never overwritten by initialization/restore; preserve any new partial directory.',

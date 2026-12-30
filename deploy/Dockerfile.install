@@ -1,0 +1,10 @@
+# One-shot installation tooling; the application image and its runtime stay separate.
+FROM python:3.12.15-slim-bookworm@sha256:6a0e06f5ba0b373d051aabd3fffb9b873f27f9a2a3a14bcbe37dee6f0e3bbc70
+# The pinned official Python image already includes OpenSSL for ca-certificates.
+# Verify it instead of adding an unnecessary package-source download at install time.
+RUN openssl version >/dev/null
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /app
+COPY config/__init__.py config/environment.py config/instance.py config/version.py ./config/
+COPY deploy/selfhost.py deploy/server_runtime.py deploy/install_wizard.py deploy/test_install_wizard.py deploy/compose.selfhost.yaml ./deploy/
+ENTRYPOINT ["python", "-B", "deploy/install_wizard.py"]

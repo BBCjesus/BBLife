@@ -1,0 +1,6 @@
+# Explicit LAN HTTP overlay. Existing HTTPS Compose defaults are unchanged.
+services:
+  app:
+    command: [python, -B, deploy/start_http.py]
+    healthcheck:
+      test: [CMD, python, -B, deploy/healthcheck_http.py]

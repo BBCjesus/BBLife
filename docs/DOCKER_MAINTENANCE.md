@@ -1,15 +1,40 @@
 # Docker 自托管：维护、备份、恢复与升级
 
-个人 RN 正式实例的维护先读 [RN 正式状态](RN_PRODUCTION_STATE.md)及其中指向的运维侧文档。本文命令是通用新实例示例，不可用来覆盖 RN 已有生产编排、重跑初始化或替代现役 TLS/备份程序；RN 升级还需同步审阅维护器的固定镜像与挂载断言。
-
-安装前提见 [安装部署](DOCKER_INSTALL.md)，组件与数据边界见 [架构](DOCKER_ARCHITECTURE.md)。本文面向用户自己的 Linux 实例，命令不是对任何现有实例的执行指令。2026-12-26 已完成虚构实例的初始化、重建、改密、备份恢复与显式副本升级检查，见[历史隔离验证](DOCKER_VALIDATION_20261226.md)；后续个人 RN 正式迁移另见顶部现役状态，其他用户实例仍需按自己的环境验收。
+安装前提见 [安装部署](DOCKER_INSTALL.md)，组件与数据边界见 [架构](DOCKER_ARCHITECTURE.md)。本文面向你自己的 Linux 实例，示例路径应替换为实际配置。已有实例应保留自己的编排、证书和备份设置，不直接用示例覆盖，不重跑初始化。
 
 ## 日常查看与停启
+
+向导安装默认目录为 `~/bblife`，日常管理可直接使用：
+
+```sh
+bash ~/bblife/manage.sh status
+bash ~/bblife/manage.sh logs
+bash ~/bblife/manage.sh stop
+bash ~/bblife/manage.sh start
+```
+
+若需要执行下文的离线备份或改密命令，向导用户使用安装目录中的编排定义 `dc`：
+
+```sh
+install_root="$HOME/bblife"
+dc() { docker compose --env-file "$install_root/compose.env" -f "$install_root/compose.selfhost.yaml" "$@"; }
+# 默认 HTTP 安装：离线维护也显式选择 HTTP
+transport_args=(--http)
+check_script=deploy/start_http.py
+```
+
+HTTPS 安装将上面两项改为 `transport_args=()` 和 `check_script=deploy/start_server.py`。两种入口不自动互相降级；HTTP 标记不匹配时会拒绝维护。
+
+下文 `/srv/bblife` 是手动安装示例路径；向导用户需替换为自己的安装目录，并准备供 UID/GID 1000 写入的独立备份目录。不要将手动安装的 `dc` 定义覆盖上面的向导定义。向导保存的是运行用编排，不能用它构建或升级镜像。
+
+### 手动安装的命令入口
 
 在目标 Linux Bash 终端中，按自己的路径定义。本文命令逐项执行，每步成功后再继续；导出、恢复或预检失败时停止，不继续粘贴启动或切换命令。
 
 ```sh
 dc() { docker compose --env-file /srv/bblife/compose.env -f "$HOME/src/BBLife/deploy/compose.selfhost.yaml" "$@"; }
+transport_args=()
+check_script=deploy/start_server.py
 dc ps
 dc logs --tail 80 app
 dc stop app
@@ -18,7 +43,7 @@ dc up -d --no-build app
 
 日志只用于定位阶段，不在问题反馈中粘贴配置、Cookie、密码或私人内容。应用请求日志只记录状态码和耗时，代理示例关闭访问日志；用户自行添加的代理日志需自己管理。
 
-`start_server.py --check` 检查已有配置、TLS 文件存在、迁移和活动账户，不创建库、不迁移；真正 TLS 验证由容器健康检查执行。状态健康不等于业务验收成功。
+`start_server.py --check` 检查已有 HTTPS 配置、TLS 文件存在、迁移和活动账户；HTTP 使用独立的 `start_http.py --check`，不要求证书。两者均不创建库、不迁移，真正连接检查由对应健康检查执行。状态健康不等于业务验收成功。
 
 服务启动后持有数据目录的操作锁，离线命令获取同一把锁；使用中的实例拒绝维护，避免边服务边改密、恢复。正常停止通过 Compose 等待 Gunicorn 退出，不按端口批量杀进程。维护失败时先保留现场，不重跑初始化覆盖。
 
@@ -30,7 +55,7 @@ dc up -d --no-build app
 dc stop app
 backup_name="bblife-$(date -u +%Y%m%dT%H%M%SZ).zip"
 dc run --rm --no-deps -T --volume /srv/bblife/backups:/transfer \
-  app python -B deploy/selfhost.py backup --output "/transfer/$backup_name"
+  app python -B deploy/selfhost.py backup "${transport_args[@]}" --output "/transfer/$backup_name"
 # 仅在导出成功后继续；失败时保留现场并排查。
 dc up -d --no-build app
 ```
@@ -39,34 +64,37 @@ ZIP 使用 SQLite 一致性快照并检查完整性与外键；已有输出不�
 
 **ZIP 是数据备份，不是整个部署的备份。** 另外私密保护：
 
-- `instance-v1/config/`：持久化应用密钥、Host/时区配置、TLS 服务证书及私钥。
-- `tls-authority/`：若使用安装示例内部 CA，包含独立 CA 私钥；不挂进应用容器。
+- `instance-v1/config/`：持久化应用密钥、Host/时区及协议标记；HTTPS 还包含服务证书及私钥。
+- `tls-authority/`：仅 HTTPS 内部 CA 方案，包含独立 CA 私钥；不挂进应用容器。
 - `compose.env`、受审完整源码提交号、本地镜像身份，以及用户自己的代理配置和公开域名证书续期方式。
 
-不要向 GitHub 上传上述私密材料或实际数据 ZIP。记录 `git rev-parse HEAD`、`dc images`；需要离线恢复时自行保留对应镜像导出和源码。本轮不新增定时备份、镜像发布或证书续期服务。
+不要向 GitHub 上传上述私密材料或实际数据 ZIP。记录 `git rev-parse HEAD`、`dc images`；需要离线恢复时自行保留对应镜像导出和源码。通用安装不包含定时备份或证书续期服务，需要维护者自行安排并定期验证。
 
 ## 恢复到一个新实例
 
 旧实例和备份保留，目标必须是全新实例：
 
-1. 使用匹配源码和镜像，按安装文档 `prepare` 新路径，例如 `/srv/bblife/instance-restored`，填实际 Host/时区。
-2. 为新实例准备 TLS（可从受保护的原实例复制匹配证书；不能覆盖旧实例）。为新目录设置 UID/GID 1000 与私密权限。`prepare` 为新实例生成独立应用密钥，旧会话不延续。
+1. 使用匹配源码和镜像，按手动安装准备新路径，例如 `/srv/bblife/instance-restored`，填实际 Host/时区。HTTP 目标在 `prepare` 命令加 `--http`，例如 `python3 -B deploy/selfhost.py prepare --root /srv/bblife/instance-restored --host 192.168.1.20 --http`；手动准备需要宿主机 Python，要求见安装文档的高级部分。
+2. HTTP 目标不准备证书；HTTPS 目标按安装文档准备 TLS（可从受保护原实例复制匹配证书，不能覆盖旧实例）。仅为本次新目录设置 UID/GID 1000 与私密权限。`prepare` 为新实例生成独立应用密钥，旧会话不延续。
 3. 新建 `/srv/bblife/compose-restore.env`，指定独立项目名、新实例、新的验证端口，并先绑定 `127.0.0.1`。镜像使用原匹配标签。该文件不是覆盖原 `compose.env`。
 4. 不执行 `initialize`；用以下恢复命令导入已有账户和数据。
 
 ```sh
-rc() { docker compose --env-file /srv/bblife/compose-restore.env -f "$HOME/src/BBLife/deploy/compose.selfhost.yaml" "$@"; }
+# 以下为 HTTP 恢复目标；HTTPS 目标去掉 compose.http.yaml，并清空 transport_args，改用 start_server.py
+transport_args=(--http)
+check_script=deploy/start_http.py
+rc() { docker compose --env-file /srv/bblife/compose-restore.env -f "$HOME/src/BBLife/deploy/compose.selfhost.yaml" -f "$HOME/src/BBLife/deploy/compose.http.yaml" "$@"; }
 rc config --quiet
 rc run --rm --no-deps -T --volume /srv/bblife/backups:/transfer:ro \
-  app python -B deploy/selfhost.py restore --source /transfer/ACTUAL_BACKUP.zip
-rc run --rm --no-deps -T app python -B deploy/start_server.py --check
+  app python -B deploy/selfhost.py restore "${transport_args[@]}" --source /transfer/ACTUAL_BACKUP.zip
+rc run --rm --no-deps -T app python -B "$check_script" --check
 rc up -d --no-build app
 rc ps
 ```
 
 将 `ACTUAL_BACKUP.zip` 替换为实际文件名。导入器先在临时目录检查 ZIP 路径、清单、摘要、迁移和数据库，再发布到新数据目录；恢复不原地覆盖数据。校验失败不写业务库；若发布后检查失败，保留新实例现场，另选新目录重试。容器 `/tmp` 默认 64 MiB；数据较大时需显式增加该新恢复容器的 tmpfs 预算，至少能容纳解压库、副本迁移与快照的实际空间，不能把内存限制当作无限磁盘。
 
-恢复后以原用户名和密码登录，检查实际内容、界面设置、保存刷新与重建后保留。只有验证通过后，才由维护者决定是否将正式访问入口切到新实例；先停止旧实例，避免两份业务数据同时写入。回退时停止新实例，恢复旧编排入口和原镜像/原数据；新实例产生的后续编辑不会自动回到旧库。
+恢复后以原用户名和密码登录，检查实际内容、界面设置、保存刷新与重建后保留。备份数据格式与访问协议独立，目标协议由新配置明确指定；不要直接修改旧实例来切换协议。只有验证通过后，才由维护者决定是否切换访问入口；先停止旧实例，避免两份业务数据同时写入。回退时停止新实例，恢复旧编排入口和原镜像/原数据；新实例产生的后续编辑不会自动回到旧库。
 
 Windows 完整 ZIP 使用同一数据格式，但该文档不宣称已验证任意历史 Windows 版本到 Docker 的实机迁移。较老数据应先按升级副本流程检查，不要直接挂载原库。
 
@@ -80,12 +108,15 @@ Windows 完整 ZIP 使用同一数据格式，但该文档不宣称已验证任�
 
 ```sh
 # SOURCE_NEXT 替换为新提交的独立源码目录绝对路径。
-nc() { docker compose --env-file /srv/bblife/compose-next.env -f SOURCE_NEXT/deploy/compose.selfhost.yaml "$@"; }
+# HTTP 新目标使用下列定义；HTTPS 目标去掉 HTTP overlay，并选择 HTTPS 维护入口。
+transport_args=(--http)
+check_script=deploy/start_http.py
+nc() { docker compose --env-file /srv/bblife/compose-next.env -f SOURCE_NEXT/deploy/compose.selfhost.yaml -f SOURCE_NEXT/deploy/compose.http.yaml "$@"; }
 nc config --quiet
 nc build app
 nc run --rm --no-deps -T --volume /srv/bblife/backups:/transfer:ro \
-  app python -B deploy/selfhost.py restore --source /transfer/PRE_UPDATE.zip --upgrade
-nc run --rm --no-deps -T app python -B deploy/start_server.py --check
+  app python -B deploy/selfhost.py restore "${transport_args[@]}" --source /transfer/PRE_UPDATE.zip --upgrade
+nc run --rm --no-deps -T app python -B "$check_script" --check
 nc up -d --no-build app
 ```
 
@@ -99,8 +130,8 @@ nc up -d --no-build app
 
 ```sh
 dc stop app
-dc run --rm --no-deps app python -B deploy/selfhost.py reset-password --username your-name
-dc run --rm --no-deps -T app python -B deploy/start_server.py --check
+dc run --rm --no-deps app python -B deploy/selfhost.py reset-password "${transport_args[@]}" --username your-name
+dc run --rm --no-deps -T app python -B "$check_script" --check
 dc up -d --no-build app
 ```
 
@@ -113,7 +144,7 @@ dc up -d --no-build app
 | 初始化/恢复拒绝非空目录 | 是否误选原实例、已有失败现场；保留原路径，另准备新实例 |
 | 操作锁冲突 | 原服务、另一个维护命令是否仍使用同一 data；停止准确的 Compose 项目 |
 | 权限错误 | 仅核对本实例及备份目录是否由 UID/GID 1000 访问，不放宽为 777 |
-| 健康检查失败 | SAN 是否含 127.0.0.1、ca.crt 是否匹配、证书是否过期；再看预检和日志 |
+| 健康检查失败 | HTTP 核对协议标记、HTTP 启动与健康检查入口；HTTPS 再核对 SAN、CA 与证书有效期 |
 | 域名登录 400/403 | runtime.env 中 Host 是否精确匹配；代理是否保留原 Host、浏览器是否为同源 HTTPS |
 | 代理 502 或重定向异常 | 是否误用 HTTP 上游、上游证书名/信任链错误，或把宿主机回环地址当成另一容器地址 |
 | 恢复临时空间不足 | 新恢复容器的 /tmp tmpfs、容器内存预算、数据与备份磁盘余量 |

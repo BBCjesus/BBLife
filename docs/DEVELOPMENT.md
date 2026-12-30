@@ -1,57 +1,56 @@
-# BBLife 开发、Git 与验证
+# 开发指南
 
-开发流程同步：2026-12-01；迁移状态记录：2026-11-28。Git 接入与正式迁移已完成，开发流程不再等待 D2/D3 建设。规则与 [AGENTS](../AGENTS.md) 一致；具体动作仍以用户授权为准。
+技术与目录职责见[架构](ARCHITECTURE.md)，协作规则见 [AGENTS.md](../AGENTS.md)。开发仅使用独立配置和合成数据，避免连接正在使用的实例。
 
-## 开发与测试位置
+## 准备环境
 
-唯一源码是 H:/Engineering/BBLife/repository。production 已正式接管，不在 app 内日常编辑，不反向复制生产源码覆盖仓库。测试使用 test-environment 的隔离解释器、明确配置和虚构数据；不得选用其历史真实来源副本或连接正式数据库。
+取得源码后先核对分支与工作区：
 
-config 管配置与路由；core 管模型、视图、表单、服务、后台和迁移；templates/static 管界面；scripts 包含受审正式启动器、历史开发入口和前端测试。修改前追踪真实依赖，不按名称删除共享组件。
-
-## Git 日常流程
-
-```powershell
-Set-Location 'H:\Engineering\BBLife\repository'
-git status
-git branch -vv
-git fetch origin
-# 比较本地与远端；有分叉先说明，不直接 pull。
-git rev-list --left-right --count main...origin/main
-# 基线明确且工作区适合切换时，替换下面的任务名。
-git switch -c feature/任务名 main
-# 需要并行隔离时，改用以下命令，不切换现有工作区：
-# git worktree add -b feature/任务名 '明确的独立目录' main
-# 修改并完成相关检查后，仅在获得提交授权时执行：
-git add -- '实际修改的相对路径'
-git diff --cached
-git commit -m '说明问题与修改结果'
-# 验收后按授权合入 main；推送及正式部署分别按授权执行。
+```sh
+git clone https://github.com/BBCjesus/BBLife.git
+cd BBLife
+git status --short --branch
 ```
 
-工作区不干净时保留已有修改，优先按需使用独立 worktree，不强行切换、拉取或覆盖。main 为唯一长期分支；feature/* 或 fix/* 处理单个任务，验证后按授权合回 main。不再维护 develop，不预建集成或发布分支。已有适用任务分支/worktree 优先复用；合并后清理本地或远端分支须有具体授权，不连带删除 worktree 或文件。分支不等于运行实例，push 不部署生产。
+依赖以目标平台锁文件为准。Windows 发行工具链采用 Python 3.14.11 x64；不要把依赖安装到日常使用的程序目录或全局环境。Windows 终端示例：
 
-保留根提交 fe4ca15cbffe819bb23f248b87b941932c2e8749 和历史。不强推、不 reset --hard、不自动 git add .、不修改全局认证。远端为 BBCjesus/BBLife 私有仓库；本地 origin 引用只代表最近同步状态。
+```powershell
+py -3.14 -m venv .venv
+& .venv/Scripts/python.exe -m pip install --require-hashes -r requirements-windows.lock
+```
 
-当前已部署源码为 7e281cc7f96995d5f1af16f3687d18c417f70ab0。工作区和提交状态以实际 Git 检查为准，不得依据文档中的历史状态覆盖已有修改。
+需要预先安装匹配的 Python 与 pip。Docker 构建使用 Dockerfile 和 `requirements-linux.lock`，不复用 Windows 虚拟环境。
 
-## 验证与 main 准入
+## 定向测试
 
-小改动做直接相关检查；业务缺陷先复现再最小修复；跨模块或迁移按实际风险扩大。不要为文档修改重跑全量。禁止跳过/删除断言伪装通过。
+Windows 示例使用显式合成配置运行相关测试：
 
-历史 D1.3 全量为 99/100，排序问题随后修复，3 项定向回归通过，未重新跑全量；D3/D4 和 D5 有各自独立证据。精简验收是当前文件、预检和备份证据核查，不能声称完成所有真实业务写操作和跨浏览器验收。
+```powershell
+& .venv/Scripts/python.exe -B scripts/run_release_checks.py core.test_settings_page
+```
 
-旧 test-environment/run_checks.py 会迁移测试库、运行全量并改写测试日志，不是通用只读检查。先看当前代码/配置和指定的虚构目标再调用，不给日常任务默认全量。Python/JS 命令、退出码和未验证项如实记录。
+`run_release_checks.py` 使用合成配置与内存测试库；传入与改动有关的实际测试标签。测试过程可能在临时目录创建虚构实例、启动子进程并生成报告，不应指向个人数据。
 
-main 要求范围明确、无新增已知回归、相关测试清楚、模型/迁移一致、无真实配置/数据/浏览器资料/venv，并可从 Git 重建受审发布载荷。
+Docker 专用测试为 `deploy.test_selfhost` 与 `deploy.test_server`，其真实 Linux、容器及代理行为还需要隔离集成验证。宿主机定向测试不能代替容器启动与浏览器验收。
 
-## 发布与数据变更
+修复 Bug 时先复现失败路径，修改后复验；模型变化新增迁移并检查迁移一致性。文档改动检查内容、链接和差异，无需因此重跑应用全量。
 
-任务分支验收后按获准流程合 main；从受审提交按白名单构建 app 和 collectstatic，记录清单、迁移契约和验证。真实发布需保护当前版本、数据与配置并明确维护窗口；没有通用的一键自动部署链路。
+## 本地运行
 
-不整仓覆盖生产，不动 .env、data、.venv、.browser-backups、logs、releases 或本机手册。模型变化新增迁移，不改历史节点，不 fake、不手改 django_migrations。正式结构迁移、数据删除/覆盖、版本回退按实际影响确认，不拿本页当执行许可。
+源码开发前配置独立应用密钥和数据位置，环境项参考 `.env.example`；勿复用日常实例配置。`manage.py` 命令可能创建或修改数据库，运行前核对其实际目标。
 
-## 文档与历史维护
+用户安装流程以[Windows 安装](WINDOWS_INSTALL.md)或[Docker 安装](DOCKER_INSTALL.md)为准；不要将开发服务器当作交付入口。Windows 启动器要求已准备的静态资源，发行载荷由构建脚本生成。
 
-运行/架构变化同时更新 README、AGENTS 和相关 docs，保留历史报告，另写新记录。源码文档属于 Git；本机配置、报告与 production 手册不自动推送。按 .gitattributes 保持行尾；格式规范化独立审查，不顺手 renormalize。
+## Git 与贡献
 
-本次文档更新后，原报告中的 D3 未接管/D4 未切换等字样仍是当时事实。现状以 active.json、最新相关证据和实际检查为准，不要求新对话记住此前聊天。
+- `main` 是长期稳定基线，功能与修复在范围明确的任务分支中完成。
+- 保留已有修改，按具体文件审阅差异；不强推、不覆盖他人工作、不批量暂存无关内容。
+- PR 描述问题、修改后的行为和实际验证范围；用户可感知的变化同步到[更新日志](../CHANGELOG.md)。
+- 不提交数据库、真实配置、登录状态、日志、备份、依赖环境和本地维护材料。
+- 发现问题可按[反馈说明](SUPPORT.md)提交 Issue，提交修改须遵守现有[许可](../LICENSE.txt)。
+
+## 构建与发行
+
+发行从受审、可恢复的 Git 提交构建，绑定版本、来源、载荷摘要与实际验证。Windows 构建入口是 `scripts/build_windows_source_payload.py`、`scripts/complete_windows_runtime.py` 和 `scripts/validate_windows_release.py`；构建输入与发行检查见[发行说明](RELEASE_MANIFEST.md)。
+
+公开文档维护当前使用方式；个人部署记录和开发过程保存在维护者自己的交接材料中。发布软件不会自动更新任何运行实例。
