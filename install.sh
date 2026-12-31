@@ -5,11 +5,31 @@ umask 077
 
 fail() { printf '\n安装停止：%s\n' "$*" >&2; exit 1; }
 [[ -t 0 && -t 1 ]] || fail '请在交互式 Bash 终端运行 bash install.sh。'
-for command in docker git; do
+for command in docker; do
     command -v "$command" >/dev/null || fail "请先安装 $command。"
 done
 SOURCE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 cd -- "$SOURCE"
+# Read only known data fields; never source a downloaded manifest.
+declare -A release=()
+while IFS= read -r line || [[ -n $line ]]; do
+    line=${line%$'\r'}
+    [[ -z $line || $line == \#* ]] && continue
+    [[ $line == *=* ]] || fail '镜像清单格式错误。'
+    key=${line%%=*}
+    value=${line#*=}
+    case $key in SCHEMA|STATUS|SOURCE_COMMIT|APP_IMAGE|INSTALLER_IMAGE) ;; *) fail '镜像清单包含未知字段。' ;; esac
+    [[ ! -v release[$key] ]] || fail '镜像清单包含重复字段。'
+    release[$key]=$value
+done < "$SOURCE/deploy/images.env"
+[[ ${#release[@]} == 5 && ${release[SCHEMA]:-} == 1 ]] || fail '镜像清单格式错误。'
+[[ ${release[STATUS]:-} == ready ]] || fail '预构建镜像尚未发布；请使用文档中的高级源码安装流程。'
+revision=${release[SOURCE_COMMIT]}
+image=${release[APP_IMAGE]}
+helper=${release[INSTALLER_IMAGE]}
+[[ $revision =~ ^[0-9a-f]{40}$ ]] || fail '镜像源码提交格式错误。'
+[[ $image =~ ^ghcr\.io/bbcjesus/bblife@sha256:[0-9a-f]{64}$ ]] || fail '应用镜像摘要格式错误。'
+[[ $helper =~ ^ghcr\.io/bbcjesus/bblife-installer@sha256:[0-9a-f]{64}$ ]] || fail '安装工具镜像摘要格式错误。'
 # Bind mounts must refer to this machine, not an accidentally selected remote daemon.
 if [[ -n ${DOCKER_CONTEXT:-} ]]; then
     endpoint=$(docker context inspect "$DOCKER_CONTEXT" --format '{{.Endpoints.docker.Host}}')
@@ -64,11 +84,7 @@ read -r -p '个人账户名 [bblife]: ' username
 username=${username:-bblife}
 [[ -n $host && $host != -* && $host != *$'\n'* && $host != *$'\r'* ]] || fail '请填写有效的访问地址。'
 
-revision=$(git rev-parse HEAD)
-if [[ -n $(git status --porcelain) ]]; then revision="$revision+worktree"; fi
 project="bblife-${RANDOM}-${RANDOM}"
-image="bblife:install-${revision:0:12}-${project#bblife-}"
-helper="bblife-installer:${project#bblife-}"
 reserved=0
 may_have_started=0
 dc() { docker compose --env-file "$install_root/compose.env" -f "$install_root/compose.selfhost.yaml" "$@"; }
@@ -83,24 +99,29 @@ trap finish EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-printf '\n[1/5] 准备安装工具（首次需要下载构建依赖）…\n'
-docker build --file deploy/Dockerfile.install --tag "$helper" . || fail '安装工具构建失败，未创建数据目录；请排查下载或构建错误后重新运行。'
-printf '\n[2/5] 构建应用…\n'
-# Complete all downloads before reserving the data directory, so a failed
-# download can be retried without leaving a half-prepared user instance.
-docker build --build-arg "SOURCE_COMMIT=$revision" --tag "$image" . || fail '应用构建失败，未创建数据目录；请排查下载或构建错误后重新运行。'
+verify_image() {
+    local reference=$1 identity
+    identity=$(docker image inspect --format '{{.Os}}/{{.Architecture}} {{index .Config.Labels "org.opencontainers.image.revision"}} {{index .Config.Labels "org.opencontainers.image.source"}}' "$reference")
+    [[ $identity == "linux/amd64 $revision https://github.com/BBCjesus/BBLife" ]] || fail '镜像架构或源码身份与清单不符，未创建数据目录。'
+}
+printf '\n[1/5] 拉取固定版本安装工具…\n'
+docker pull --platform linux/amd64 "$helper" || fail '安装工具拉取失败，未创建数据目录；请检查网络后重试。'
+verify_image "$helper"
+printf '\n[2/5] 拉取固定版本应用…\n'
+docker pull --platform linux/amd64 "$image" || fail '应用镜像拉取失败，未创建数据目录；请检查网络后重试。'
+verify_image "$image"
 mkdir -m 0700 -- "$install_root"
 reserved=1
 : > "$install_root/.installing"
 printf '\n[3/5] 准备 %s 独立配置…\n' "$protocol"
-docker run --rm --network none --read-only --cap-drop ALL \
+docker run --rm --pull never --network none --read-only --cap-drop ALL \
     --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER \
     --security-opt no-new-privileges:true --pids-limit 64 --memory 256m \
     --tmpfs /tmp:rw,noexec,nosuid,size=16m,mode=1777 \
     --mount "type=bind,src=$install_root,dst=/installation" \
     "$helper" --host "$host" --mode "$mode" --protocol "$protocol" --port "$port" \
     --host-root "$install_root" --owner-uid "$(id -u)" --owner-gid "$(id -g)" \
-    --source "$revision" --image "$image" --project "$project" --username="$username"
+    --source "$revision" --image "$image" --installer-image "$helper" --project "$project" --username="$username"
 dc config --quiet
 printf '\n[4/5] 创建个人账户（密码隐藏输入，两次一致）…\n'
 account_options=(--username="$username")
@@ -109,11 +130,11 @@ if [[ $protocol == http ]]; then
     account_options+=(--http)
     start_script=deploy/start_http.py
 fi
-dc run --rm --no-deps app python -B deploy/selfhost.py initialize "${account_options[@]}"
-dc run --rm --no-deps -T app python -B "$start_script" --check
+dc run --rm --pull never --no-deps app python -B deploy/selfhost.py initialize "${account_options[@]}"
+dc run --rm --pull never --no-deps -T app python -B "$start_script" --check
 printf '\n[5/5] 启动并检查 %s…\n' "$protocol"
 may_have_started=1
-dc up -d --no-build app
+dc up -d --no-build --pull never app
 container=$(dc ps -q app)
 [[ -n $container ]] || fail '未找到本次安装的应用容器。'
 healthy=0

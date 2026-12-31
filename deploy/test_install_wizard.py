@@ -19,7 +19,8 @@ from selfhost import prepare
 
 def options(**changes):
     values = dict(mode='lan', protocol='https', host='127.0.0.1', port=18449, host_root='/tmp/bblife-fixture',
-                  source='a' * 40, image='bblife:install-' + 'a' * 12 + '-123-456',
+                  source='a' * 40, image='ghcr.io/bbcjesus/bblife@sha256:' + 'b' * 64,
+                  installer_image='ghcr.io/bbcjesus/bblife-installer@sha256:' + 'c' * 64,
                   project='bblife-123-456', username='synthetic-owner',
                   owner_uid=1000, owner_gid=1000)
     return Namespace(**{**values, **changes})
@@ -73,6 +74,10 @@ class WizardValidationTests(unittest.TestCase):
                  dict(host_root='/tmp/path\nBAD=1'), dict(username=''),
                  dict(username='invalid name!'), dict(username='a' * 151),
                  dict(source='wrong'), dict(image='bblife:latest\nBAD=1'),
+                 dict(image='ghcr.io/bbcjesus/bblife:latest'),
+                 dict(image='ghcr.io/other/bblife@sha256:' + 'b' * 64),
+                 dict(installer_image='ghcr.io/bbcjesus/bblife-installer:latest'),
+                 dict(source='a' * 40 + '+worktree'),
                  dict(project='other-project'), dict(owner_uid=-1)]
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -125,7 +130,7 @@ class WizardValidationTests(unittest.TestCase):
             self.assertFalse((root / 'instance/data/db.sqlite3').exists())
 
     def test_manager_has_no_build_or_migration_actions(self):
-        self.assertIn('up -d --no-build app', MANAGER)
+        self.assertIn('up -d --no-build --pull never app', MANAGER)
         self.assertNotIn('migrate', MANAGER)
         self.assertNotIn('initialize', MANAGER)
         self.assertNotIn('source ', MANAGER)

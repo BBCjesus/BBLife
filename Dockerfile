@@ -1,6 +1,4 @@
 FROM python:3.12.15-slim-bookworm@sha256:6a0e06f5ba0b373d051aabd3fffb9b873f27f9a2a3a14bcbe37dee6f0e3bbc70
-ARG SOURCE_COMMIT
-LABEL org.opencontainers.image.revision=$SOURCE_COMMIT
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
 COPY requirements-linux.lock ./
@@ -17,5 +15,8 @@ RUN mkdir staticfiles && chown 1000:1000 staticfiles
 USER 1000:1000
 RUN python -B deploy/collect_licenses.py
 RUN DJANGO_SECRET_KEY=synthetic-static-build-only-not-a-runtime-secret DJANGO_DEBUG=0 python -B manage.py collectstatic --noinput --verbosity 0
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision=$SOURCE_COMMIT \
+      org.opencontainers.image.source="https://github.com/BBCjesus/BBLife"
 EXPOSE 8441
 CMD ["python", "-B", "deploy/start_server.py"]

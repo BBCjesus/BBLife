@@ -11,6 +11,7 @@ import ssl
 import subprocess
 import sys
 
+from image_identity import validate_image, validate_source
 from selfhost import prepare
 from config.instance import reject_links
 from server_runtime import validate_http_hosts
@@ -21,7 +22,7 @@ ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 [[ -f "$ROOT/.installed" ]] || { echo '安装尚未完成，请保留现场并查看安装提示。' >&2; exit 1; }
 dc() { docker compose --env-file "$ROOT/compose.env" -f "$ROOT/compose.selfhost.yaml" "$@"; }
 case ${1:-status} in
-    start) dc up -d --no-build app ;;
+    start) dc up -d --no-build --pull never app ;;
     stop) dc stop app ;;
     status) dc ps ;;
     logs) dc logs --tail 80 app ;;
@@ -60,10 +61,9 @@ def validate(options):
     if not re.fullmatch(r'/[A-Za-z0-9_./-]+', options.host_root) or any(
             part in {'.', '..'} for part in options.host_root.split('/')):
         raise ValueError('安装目录必须是简单绝对路径。')
-    if not re.fullmatch(r'[0-9a-f]{40}(?:\+worktree)?', options.source):
-        raise ValueError('源码版本格式不正确。')
-    if not re.fullmatch(r'bblife:install-[0-9a-f]{12}-[0-9]+-[0-9]+', options.image):
-        raise ValueError('镜像标签格式不正确。')
+    validate_source(options.source)
+    validate_image(options.image)
+    validate_image(options.installer_image, installer=True)
     if not re.fullmatch(r'bblife-[0-9]+-[0-9]+', options.project):
         raise ValueError('Compose 项目名格式不正确。')
     if not re.fullmatch(r'[\w.@+-]{1,150}', options.username):
@@ -132,8 +132,8 @@ def prepare_installation(root, options):
               'BBLIFE_SOURCE_COMMIT': options.source, 'BBLIFE_INSTANCE': options.host_root + '/instance',
               'BBLIFE_BIND_IP': bind_ip, 'BBLIFE_PORT': str(options.port)}
     write_new(root / 'compose.env', ''.join(f'{key}={value}\n' for key, value in values.items()))
-    # Freeze a runtime-only Compose copy. Builds use the checkout explicitly;
-    # managing this installation cannot accidentally rebuild a different source.
+    # Freeze a runtime-only Compose copy with a digest reference;
+    # managing this installation cannot build or switch to another release.
     compose = Path(__file__).with_name('compose.selfhost.yaml').read_text(encoding='utf-8')
     first, last = compose.index('    build:\n'), compose.index('    platform:')
     compose = compose[:first] + compose[last:]
@@ -143,8 +143,9 @@ def prepare_installation(root, options):
     write_new(root / 'compose.selfhost.yaml', compose)
     write_new(root / 'manage.sh', MANAGER, 0o700)
     write_new(root / 'installation.json', json.dumps({
-        'schema': 1, 'mode': options.mode, 'protocol': options.protocol, 'host': options.host, 'port': options.port,
-        'project': options.project, 'image': options.image, 'source': options.source,
+        'schema': 2, 'mode': options.mode, 'protocol': options.protocol, 'host': options.host, 'port': options.port,
+        'project': options.project, 'image': options.image, 'installer_image': options.installer_image,
+        'source': options.source,
     }, ensure_ascii=False, indent=2) + '\n')
     for path in (instance, *instance.rglob('*')):
         reject_links(path)
@@ -165,7 +166,7 @@ def prepare_installation(root, options):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ('host', 'mode', 'host-root', 'source', 'image', 'project', 'username'):
+    for name in ('host', 'mode', 'host-root', 'source', 'image', 'installer-image', 'project', 'username'):
         parser.add_argument('--' + name, required=True)
     for name in ('port', 'owner-uid', 'owner-gid'):
         parser.add_argument('--' + name, required=True, type=int)

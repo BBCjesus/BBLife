@@ -1,0 +1,58 @@
+name: Docker image candidates
+
+on:
+  push:
+    branches: [release/ghcr-initial]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Push tested candidates to GHCR (requires explicit release authorization)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    if: github.repository == 'BBCjesus/BBLife'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Build both candidates from this commit
+        env:
+          REVISION: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 --build-arg "SOURCE_COMMIT=$REVISION" -t "ghcr.io/bbcjesus/bblife:sha-$REVISION" .
+          docker build --platform linux/amd64 --build-arg "SOURCE_COMMIT=$REVISION" -f deploy/Dockerfile.install -t "ghcr.io/bbcjesus/bblife-installer:sha-$REVISION" .
+      - name: Check isolated candidates
+        env:
+          REVISION: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          bash -n install.sh
+          python3 -B -m unittest deploy.test_image_distribution
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true --tmpfs /tmp:rw,nosuid,size=32m --entrypoint python "ghcr.io/bbcjesus/bblife-installer:sha-$REVISION" -B -m unittest deploy.test_install_wizard
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true --tmpfs /tmp:rw,nosuid,size=64m -e DJANGO_SECRET_KEY=synthetic-image-check-only -e DJANGO_SETTINGS_MODULE=config.settings "ghcr.io/bbcjesus/bblife:sha-$REVISION" python -B -c 'import django; from django.conf import settings; settings.DATABASES["default"]["NAME"] = ":memory:"; settings.DATABASES["default"]["TEST"] = {"NAME": ":memory:"}; django.setup(); from django.test.runner import DiscoverRunner; raise SystemExit(bool(DiscoverRunner(interactive=False).run_tests(["deploy.test_http_mode", "deploy.test_server", "deploy.test_selfhost"])))'
+      - name: Publish tested candidates only when requested
+        if: ${{ github.event_name == 'push' || inputs.publish }}
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_ACTOR: ${{ github.actor }}
+          REVISION: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          for package in bblife bblife-installer; do
+            image="ghcr.io/bbcjesus/$package:sha-$REVISION"
+            docker push "$image"
+            docker image inspect --format '{{json .RepoDigests}}' "$image" >> "$GITHUB_STEP_SUMMARY"
+          done
+          printf '\nSource: `%s`; platform: `linux/amd64`. Verify BOTH package visibilities and anonymous digest pulls before updating deploy/images.env.\n' "$REVISION" >> "$GITHUB_STEP_SUMMARY"
