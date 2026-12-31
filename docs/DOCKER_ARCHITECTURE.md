@@ -1,6 +1,6 @@
 # Docker 自托管：架构与设计边界
 
-BBLife 自托管版让每位部署者拥有独立的数据实例。沿用 Django 单体、core、Templates、原生 JavaScript/CSS 和 SQLite；Windows 与 Docker 不各自维护业务分支。安装见 [从源码安装](DOCKER_INSTALL.md)，运维见 [维护与恢复](DOCKER_MAINTENANCE.md)。当前以源码构建方式提供部署入口，预构建镜像待公开发布。
+BBLife 自托管版让每位部署者拥有独立的数据实例。沿用 Django 单体、core、Templates、原生 JavaScript/CSS 和 SQLite；Windows 与 Docker 不各自维护业务分支。安装见 [镜像安装与源码构建](DOCKER_INSTALL.md)，运维见 [维护与恢复](DOCKER_MAINTENANCE.md)。推荐向导从 GHCR 拉取固定摘要镜像，高级源码构建仍保留。
 
 ## 请求路径
 
@@ -21,7 +21,7 @@ Gunicorn 单 worker、两线程，SQLite 本机文件；本版不提供横向扩
 
 | 对象 | 位置 | 生命周期 |
 | --- | --- | --- |
-| 源码与静态资源、Python/依赖 | 镜像 `/app` 与运行时 | 只读，按受审提交构建和固定本地标签 |
+| 源码与静态资源、Python/依赖 | 镜像 `/app` 与运行时 | 只读，按受审提交构建；GHCR 固定摘要或高级构建的独立本地标签 |
 | 应用密钥、精确 Host、时区、TLS 文件 | `/instance/config` | 私密持久化，只读挂载 |
 | 数据库、维护锁 | `/instance/data` | 持久化可写，用户自行备份 |
 | 旧浏览器导出兼容目录 | `/instance/browser-backups` | 为现有路径契约保留；当前 ZIP 不收录旧浏览器草稿 |
@@ -46,7 +46,7 @@ Python 基础镜像使用现有固定摘要，Linux amd64 依赖以 `requirement
 
 根目录 `install.sh` 提供交互安装，复用 `selfhost.py` 的配置准备与账户初始化。独立 `deploy/Dockerfile.install` 安装工具镜像负责准备配置，并仅在 HTTPS 时生成内部 CA 和服务证书；安装后退出，不挂 Docker socket，也不改变应用镜像的依赖或原 HTTPS 启动默认值。宿主机仅需要 Bash、Git 与本机 Docker/Compose。
 
-向导仅接受新目录，生成独立项目和镜像标签，固定运行用 Compose 副本，并提供四个管理动作。配置与 CA 签发材料保留在安装目录，CA 私钥不挂入应用；已有目录、部分失败现场和用户数据不会被覆盖或自动升级。局域网入口绑定用户指定 IP，域名模式默认仅绑定回环地址，仍由既有代理提供外部入口。
+向导仅接受新目录，生成独立项目，保存两个镜像的固定摘要与来源提交、固定运行用 Compose 副本，并提供四个管理动作。配置与 CA 签发材料保留在安装目录，CA 私钥不挂入应用；已有目录、部分失败现场和用户数据不会被覆盖或自动升级。局域网入口绑定用户指定 IP，域名模式默认仅绑定回环地址，仍由既有代理提供外部入口。
 
 `prepare` 是宿主机标准库脚本：只为不存在的新目录生成独立配置，拒绝已有目录和链接路径；证书由维护者准备。`initialize` 在一次容器中显式迁移空库，再用现有个人账户表单创建普通账户及界面设置。密码仅交互隐藏输入，不写测试账户文件。正常服务启动从不初始化或迁移数据。
 

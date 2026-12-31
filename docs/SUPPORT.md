@@ -27,8 +27,8 @@ Docker 源码提交号或镜像标签（适用时）：
 
 | 问题 | 处理方向 |
 | --- | --- |
-| 找不到 Windows 下载包 | 安装包待公开发布；源码 ZIP 不含便携运行时 |
-| Docker 没有镜像拉取命令 | 当前按源码本地构建，见[安装文档](DOCKER_INSTALL.md) |
+| 找不到 Windows 下载包 | 从[Windows Releases](https://github.com/BBCjesus/BBLife/releases/tag/v1.0.0)下载程序包；源码 ZIP 不含便携运行时 |
+| Docker 镜像下载失败 | 向导从 GHCR 匿名拉取，无需个人令牌；检查网络、DNS 和 Linux amd64 支持范围，见[安装文档](DOCKER_INSTALL.md) |
 | 关闭页面后程序仍运行 | 页面和服务分开；Windows 使用停止入口，Docker 使用 Compose 停止对应实例 |
 | 导入后内容与当前不同 | 导入恢复整套数据，不合并；重新启动并使用备份中的账户登录 |
 | 找不到之前使用的数据 | 查看设置中的实际位置，保留所有目录和提示，不重新初始化原目录 |

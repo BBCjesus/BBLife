@@ -2,8 +2,9 @@
 
 本页记录用户可感知的变化。源码包含某项改动，不代表已安装程序或镜像自动更新；请以实际安装版本与对应发行说明为准。
 
-## main 源码更新（Docker 预构建镜像待发布）
+## main 更新（Docker GHCR 镜像已发布）
 
+- Docker 应用与一次性安装工具镜像已在 GHCR 公开；向导匿名拉取固定摘要镜像，无需在用户机器构建，不自动升级已有实例。
 - Docker 增加交互安装向导：默认局域网 HTTP，无需证书；可选局域网 HTTPS 或域名反代，自动准备配置、个人账户和管理入口。
 - HTTP 与原 HTTPS 配置显式分开，已有实例不会因新安装默认值切换协议。
 - 整理产品首页、Windows 安装、使用、Docker 维护、架构及开发文档。
@@ -31,4 +32,4 @@ Windows 11 x64 便携包已在 [Releases](https://github.com/BBCjesus/BBLife/rel
 - 改善异常退出后的操作锁释放与旧版数据副本升级。
 - Docker 增加私有数据库可读性探测，保持原有存活检查。
 
-Windows 下载见对应 Release；Docker 预构建镜像仍待发布。平台支持与安装步骤见[首页](README.md)。
+Windows 下载见对应 Release；Docker 镜像见 [GHCR 软件包](https://github.com/BBCjesus/BBLife/pkgs/container/bblife)。平台支持与安装步骤见[首页](README.md)。

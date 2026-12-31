@@ -1,6 +1,6 @@
 # 构建与发行说明
 
-面向维护者及需要核对来源的使用者。[Windows 1.0.0 便携包](https://github.com/BBCjesus/BBLife/releases/tag/v1.0.0)已发布；预构建 Docker 镜像待发布，Docker 当前使用[源码构建流程](DOCKER_INSTALL.md)。源码版本、下载包和已运行实例是不同对象，不以源码提交推断用户已经升级。
+面向维护者及需要核对来源的使用者。[Windows 1.0.0 便携包](https://github.com/BBCjesus/BBLife/releases/tag/v1.0.0)已发布；Docker 的[应用镜像](https://github.com/BBCjesus/BBLife/pkgs/container/bblife)和[安装工具镜像](https://github.com/BBCjesus/BBLife/pkgs/container/bblife-installer)已在 GHCR 公开，安装见[Docker 安装](DOCKER_INSTALL.md)。源码版本、下载包和已运行实例是不同对象，不以源码提交推断用户已经升级。
 
 ## 发行物与版本
 
@@ -9,7 +9,7 @@
 | 源码 | 明确的版本标签与完整 Git 提交号 |
 | Windows 便携包 | 程序、嵌入式 Python、锁定依赖、静态资源、五个入口及许可 |
 | 校验文件 | 与发布 ZIP 对应的 SHA256 |
-| Docker | Dockerfile、Compose 和锁文件；预构建镜像发布后另提供确定的版本引用 |
+| Docker | 两个公开 GHCR 镜像、Linux amd64、完整源码提交、固定 SHA256 摘要；引用见 `deploy/images.env` |
 | 版本说明 | 功能变化、Bug 修复、支持平台、升级与数据兼容注意事项 |
 
 ## 发布位置
@@ -18,7 +18,7 @@
 - **GitHub Packages（GHCR）**：存放 Docker 预构建镜像。发布后记录版本标签、完整源码提交、支持架构和镜像摘要，并从对应 Release 链接到安装说明。
 - **源码仓库**：保存业务源码、Dockerfile、Compose、安装向导和使用文档。源码推送、Windows Release、Docker 镜像分别记录实际交付状态。
 
-Windows 与 Docker 发行物分别绑定来源；同一版本标签下若尚未提供某种发行物，应在 Release 中说明，不使用另一个平台的测试代替验收。当前向导仍从源码构建，预构建镜像安装入口适配完成并验证后才能改写为直接拉取镜像。
+Windows 与 Docker 发行物分别绑定来源；同一版本标签下若尚未提供某种发行物，应在 Release 中说明，不使用另一个平台的测试代替验收。当前向导直接拉取已验证的固定摘要镜像；现有 Windows v1.0.0 标签和程序包保持原来源，不因 Docker 分发更新而改变。
 
 不得将个人数据库、真实配置、TLS 私钥、备份、浏览器资料、日志或内部维护记录打包。发行程序不附带示例账户或真实账户。
 
@@ -36,9 +36,13 @@ Windows 与 Docker 发行物分别绑定来源；同一版本标签下若尚未�
 
 ## Docker 构建与检查
 
-用户安装入口为根目录 `install.sh`，默认局域网 HTTP，可选 HTTPS。安装工具镜像由 `deploy/Dockerfile.install` 单独构建，复用同一固定 Python 基础镜像；仅在选择 HTTPS 时生成证书，不增加宿主机依赖。安装向导输入与已有实例保护由 `deploy.test_install_wizard` 检查，HTTP 模式及原 HTTPS 默认值由 `deploy.test_http_mode` 和现有部署测试覆盖。
+用户安装入口为根目录 `install.sh`，默认局域网 HTTP，可选 HTTPS。应用与安装工具由维护者从同一受审提交构建，用户通过 GHCR 下载。安装工具镜像由 `deploy/Dockerfile.install` 单独构建，复用同一固定 Python 基础镜像；仅在选择 HTTPS 时生成证书，不增加宿主机依赖。安装向导输入与已有实例保护由 `deploy.test_install_wizard` 检查，HTTP 模式及原 HTTPS 默认值由 `deploy.test_http_mode` 和现有部署测试覆盖。
 
-按照[安装文档](DOCKER_INSTALL.md)使用受审提交和独立镜像标签，通过 `deploy/compose.selfhost.yaml` 构建。构建来源、标签和镜像身份应可追溯。
+发布入口为 `.github/workflows/docker-images.yml`：首次专用发布分支触发构建检查并上传；后续可手动运行，`publish` 默认关闭。普通 `main` 推送不会自动发布镜像。发布使用工作流临时凭据，不要求用户提供个人令牌。两个包使用 `sha-完整提交号` 标签，并带有源码仓库及 revision 标签；安装以摘要为准。
+
+镜像发布后分别确认公开可见、空 Docker 配置下匿名拉取成功，并验证固定镜像的隔离安装，再更新 `deploy/images.env` 与用户文档。构建来源提交、两个摘要、架构和实际验证范围应可追溯。过程性报告保留本地，不作为公开发行附件。
+
+高级源码构建仍可按[安装文档](DOCKER_INSTALL.md)使用 `deploy/compose.selfhost.yaml`；程序正常启动不自动迁移已有数据。
 
 隔离验证包括预检、初始化、可信 HTTPS 登录、保存刷新、重建持久化、操作锁、备份、新目录恢复及适用的副本升级。代理路径需要单独验证；测试不得挂载用户日常实例。
 

@@ -25,7 +25,7 @@ check_script=deploy/start_http.py
 
 HTTPS 安装将上面两项改为 `transport_args=()` 和 `check_script=deploy/start_server.py`。两种入口不自动互相降级；HTTP 标记不匹配时会拒绝维护。
 
-下文 `/srv/bblife` 是手动安装示例路径；向导用户需替换为自己的安装目录，并准备供 UID/GID 1000 写入的独立备份目录。不要将手动安装的 `dc` 定义覆盖上面的向导定义。向导保存的是运行用编排，不能用它构建或升级镜像。
+下文 `/srv/bblife` 是手动安装示例路径；向导用户需替换为自己的安装目录，并准备供 UID/GID 1000 写入的独立备份目录。不要将手动安装的 `dc` 定义覆盖上面的向导定义。向导保存的是固定摘要的运行用编排，不含构建操作；日常启动不会拉取新版本。更新源码目录或发行清单不会自动更新已有实例。
 
 ### 手动安装的命令入口
 
@@ -68,7 +68,7 @@ ZIP 使用 SQLite 一致性快照并检查完整性与外键；已有输出不�
 - `tls-authority/`：仅 HTTPS 内部 CA 方案，包含独立 CA 私钥；不挂进应用容器。
 - `compose.env`、受审完整源码提交号、本地镜像身份，以及用户自己的代理配置和公开域名证书续期方式。
 
-不要向 GitHub 上传上述私密材料或实际数据 ZIP。记录 `git rev-parse HEAD`、`dc images`；需要离线恢复时自行保留对应镜像导出和源码。通用安装不包含定时备份或证书续期服务，需要维护者自行安排并定期验证。
+不要向 GitHub 上传上述私密材料或实际数据 ZIP。向导安装记录 `installation.json`、`compose.env` 的固定镜像摘要及 `dc images`；源码构建另外记录 `git rev-parse HEAD`。需要离线恢复时自行保留对应镜像导出和源码。通用安装不包含定时备份或证书续期服务，需要维护者自行安排并定期验证。
 
 ## 恢复到一个新实例
 
@@ -100,10 +100,12 @@ Windows 完整 ZIP 使用同一数据格式，但该文档不宣称已验证任�
 
 ## 更新到新源码
 
-每次保留原镜像标签、原源码、原数据和更新前备份。不要对现役数据直接运行 `migrate`，也不要修改启动命令为自动迁移。
+以下副本升级流程适用于 GHCR 镜像和高级源码构建。GHCR 用户从新版本的发行清单取得镜像摘要；不重跑安装向导、不直接覆盖原实例的镜像引用。
+
+每次保留原镜像摘要或标签、原源码、原数据和更新前备份。不要对现役数据直接运行 `migrate`，也不要修改启动命令为自动迁移。
 
 1. 按上节停止原实例并导出更新前 ZIP；确认备份成功，记录原源码和镜像。
-2. 在另一源码目录检出新的受审提交，用新镜像标签构建；准备新的空实例及 `compose-next.env`，先用独立项目名和验证端口。不要移动或删除原源码目录。
+2. 在另一源码目录检出新版本，选择发行清单中的固定镜像摘要（或从受审源码构建新的本地镜像）；准备新的空实例及 `compose-next.env`，先用独立项目名和验证端口。不要移动或删除原源码目录。
 3. 用新源码对应 Compose 文件定义 `nc`，只在导入新副本时明确加 `--upgrade`：
 
 ```sh
@@ -113,7 +115,8 @@ transport_args=(--http)
 check_script=deploy/start_http.py
 nc() { docker compose --env-file /srv/bblife/compose-next.env -f SOURCE_NEXT/deploy/compose.selfhost.yaml -f SOURCE_NEXT/deploy/compose.http.yaml "$@"; }
 nc config --quiet
-nc build app
+nc pull app
+# 高级源码构建用户将上一行改为 nc build app。
 nc run --rm --no-deps -T --volume /srv/bblife/backups:/transfer:ro \
   app python -B deploy/selfhost.py restore "${transport_args[@]}" --source /transfer/PRE_UPDATE.zip --upgrade
 nc run --rm --no-deps -T app python -B "$check_script" --check

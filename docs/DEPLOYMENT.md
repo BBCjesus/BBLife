@@ -5,9 +5,9 @@
 | 方式 | 支持目标 | 数据与访问 |
 | --- | --- | --- |
 | Windows 便携版 | Windows x64 | 本机 SQLite，通过本机浏览器访问 |
-| Docker 源码部署 | Linux amd64、Docker Engine 与 Compose v2 | 独立持久化实例，默认局域网 HTTP、可选 HTTPS 或域名反代 |
+| Docker 镜像部署（可选源码构建） | Linux amd64、Docker Engine 与 Compose v2 | 独立持久化实例，默认局域网 HTTP、可选 HTTPS 或域名反代 |
 
-Windows 安装包与预构建 Docker 镜像待公开发布；Docker 当前按源码构建。不承诺 Windows ARM64、macOS、Linux ARM64 或其他未列平台的兼容性。
+Windows 安装包已在 Releases 发布；Docker 向导从 GHCR 下载公开预构建镜像，也保留高级源码构建方式。不承诺 Windows ARM64、macOS、Linux ARM64 或其他未列平台的兼容性。
 
 - Windows 操作见[安装与更新](WINDOWS_INSTALL.md)。
 - Docker 操作见[安装](DOCKER_INSTALL.md)、[维护与恢复](DOCKER_MAINTENANCE.md)。
