@@ -142,3 +142,11 @@ BBLife 按现状提供，请自行保护数据。软件免费使用、源码公�
 - 邮箱：bbchaos@yeah.net
 
 报告问题时，请提供版本、安装方式、复现步骤与错误提示，详见[反馈说明](docs/SUPPORT.md)。
+
+## 球球了 🥺
+
+每一粒米都将成为我射向美国经济的子弹 🔫💥
+
+| 微信 | 支付宝 | 币安 |
+| :---: | :---: | :---: |
+| <img src="docs/assets/support/wechat-appreciation.jpg" alt="微信赞赏码" width="240"> | <img src="docs/assets/support/alipay-receive.jpg" alt="支付宝收款码" width="240"> | <img src="docs/assets/support/binance-pay.png" alt="币安收款码" width="240"> |
