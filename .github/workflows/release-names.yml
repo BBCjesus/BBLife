@@ -1,0 +1,126 @@
+name: Align existing release names
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Rename the existing Windows 1.0.0 assets and add Docker 1.0.0 aliases without rebuilding
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: align-release-names-1.0.0
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    if: github.repository == 'BBCjesus/BBLife' && inputs.apply
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Rename verified original ZIP and publish matching checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: python
+        run: |
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+          import tempfile
+
+          def gh(*args):
+              return subprocess.check_output(['gh', *args], text=True)
+
+          repo = os.environ['GH_REPO']
+          release_path = f'repos/{repo}/releases'
+          release = json.loads(gh('api', f'{release_path}/tags/v1.0.0'))
+          assert not release.get('immutable'), 'Release is immutable; no changes made'
+          assert not release['draft'] and not release['prerelease']
+          old = 'BBLife-1.0.0-Win11-x64.zip'
+          new = 'BBLife-1.0.0-Windows-x64.zip'
+          expected = 'fd265dfc2b2f1223dab3d64ac60f4cc643bd99c7da8baa61c1915dd522dedb0f'
+          assets = {asset['name']: asset for asset in release['assets']}
+          assert not (old in assets and new in assets), 'Ambiguous ZIP assets; stopped'
+          original = assets.get(new) or assets[old]
+          assert original['size'] == 30057649
+          assert original.get('digest') == 'sha256:' + expected
+          checksum = f'{expected}  {new}\n'
+          with tempfile.TemporaryDirectory() as folder:
+              root = Path(folder)
+              gh('release', 'download', 'v1.0.0', '--pattern', original['name'], '--dir', folder)
+              archive = root / original['name']
+              assert hashlib.sha256(archive.read_bytes()).hexdigest() == expected
+              if new + '.sha256' in assets:
+                  gh('release', 'download', 'v1.0.0', '--pattern', new + '.sha256', '--dir', folder)
+                  assert (root / (new + '.sha256')).read_bytes() == checksum.encode('ascii')
+              else:
+                  output = root / (new + '.sha256')
+                  output.write_bytes(checksum.encode('ascii'))
+                  gh('release', 'upload', 'v1.0.0', str(output))
+              if original['name'] == old:
+                  gh('api', '--method', 'PATCH', f"{release_path}/assets/{original['id']}", '-f', 'name=' + new)
+              body = release['body'].replace(old, new)
+              note = '\n\n## 发行名称统一\n\nWindows 附件仅从 `Win11` 改名为 `Windows`，ZIP 内容、SHA256、版本与源码来源不变，仍支持 Windows 11 x64。Docker 发行信息见 [发行说明](https://github.com/BBCjesus/BBLife/blob/main/docs/RELEASE_MANIFEST.md)。\n'
+              if '## 发行名称统一' not in body:
+                  body += note
+              title = release['name'].replace('Windows 11 x64', 'Windows x64')
+              gh('api', '--method', 'PATCH', f"{release_path}/{release['id']}", '-f', 'name=' + title, '-f', 'body=' + body)
+              current = json.loads(gh('api', f"{release_path}/{release['id']}"))
+              current_assets = {asset['name']: asset for asset in current['assets']}
+              assert current_assets[new]['id'] == original['id']
+              assert current_assets[new]['digest'] == 'sha256:' + expected
+              assert new + '.sha256' in current_assets
+              # Download through the renamed public URL before removing the obsolete checksum.
+              verification = root / 'verification'
+              verification.mkdir()
+              for name in (new, new + '.sha256'):
+                  gh('release', 'download', 'v1.0.0', '--pattern', name, '--dir', str(verification))
+              assert (verification / (new + '.sha256')).read_bytes() == checksum.encode('ascii')
+              assert hashlib.sha256((verification / new).read_bytes()).hexdigest() == expected
+              if old + '.sha256' in current_assets:
+                  gh('api', '--method', 'DELETE', f"{release_path}/assets/{current_assets[old + '.sha256']['id']}")
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              summary.write(f'Windows: `{new}` and matching `.sha256`; original asset ID and ZIP SHA256 preserved. No rebuild.\n')
+
+  docker:
+    if: github.repository == 'BBCjesus/BBLife' && inputs.apply
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Alias the fixed published manifests without rebuilding
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          for key in APP_IMAGE INSTALLER_IMAGE; do
+            image=$(sed -n "s/^${key}=//p" deploy/images.env)
+            [[ "$image" =~ ^ghcr\.io/bbcjesus/bblife(-installer)?@sha256:[0-9a-f]{64}$ ]]
+            digest=${image##*@sha256:}
+            target="${image%%@*}:1.0.0"
+            docker buildx imagetools inspect "$image" --raw > "$RUNNER_TEMP/original.json"
+            [[ $(sha256sum "$RUNNER_TEMP/original.json" | cut -d' ' -f1) == "$digest" ]]
+            if docker buildx imagetools inspect "$target" --raw > "$RUNNER_TEMP/existing.json" 2> "$RUNNER_TEMP/inspect-error"; then
+              [[ $(sha256sum "$RUNNER_TEMP/existing.json" | cut -d' ' -f1) == "$digest" ]] || { echo 'Version tag already points elsewhere; stopped'; exit 1; }
+            else
+              grep -Eqi 'not found|manifest unknown' "$RUNNER_TEMP/inspect-error" || { cat "$RUNNER_TEMP/inspect-error"; exit 1; }
+              docker buildx imagetools create --prefer-index=false --tag "$target" "$image"
+            fi
+            docker buildx imagetools inspect "$target" --raw > "$RUNNER_TEMP/alias.json"
+            [[ $(sha256sum "$RUNNER_TEMP/alias.json" | cut -d' ' -f1) == "$digest" ]]
+            printf 'Docker: `%s` = `sha256:%s`; manifest unchanged.\n' "$target" "$digest" >> "$GITHUB_STEP_SUMMARY"
+          done
