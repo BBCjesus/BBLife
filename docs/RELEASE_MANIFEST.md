@@ -7,9 +7,9 @@
 | 内容 | 约定 |
 | --- | --- |
 | 源码 | 明确的版本标签与完整 Git 提交号 |
-| Windows 便携包 | 程序、嵌入式 Python、锁定依赖、静态资源、五个入口及许可 |
-| 校验文件 | 与发布 ZIP 对应的 SHA256 |
-| Docker | 两个公开 GHCR 镜像、Linux amd64、完整源码提交、固定 SHA256 摘要；引用见 `deploy/images.env` |
+| Windows 便携包 | `BBLife-<版本>-Windows-x64.zip`，包含程序、嵌入式 Python、锁定依赖、静态资源、五个入口及许可 |
+| 校验文件 | 同名 `.zip.sha256`，内容为 ZIP 的 SHA256 及其实际文件名 |
+| Docker | 应用 `ghcr.io/bbcjesus/bblife:<版本>`、安装工具 `ghcr.io/bbcjesus/bblife-installer:<版本>`；Linux amd64，安装固定摘要见 `deploy/images.env` |
 | 版本说明 | 功能变化、Bug 修复、支持平台、升级与数据兼容注意事项 |
 
 ## 发布位置
@@ -20,6 +20,10 @@
 
 Windows 与 Docker 发行物分别绑定来源；同一版本标签下若尚未提供某种发行物，应在 Release 中说明，不使用另一个平台的测试代替验收。当前向导直接拉取已验证的固定摘要镜像；现有 Windows v1.0.0 标签和程序包保持原来源，不因 Docker 分发更新而改变。
 
+当前 Windows 附件为 `BBLife-1.0.0-Windows-x64.zip` 和同名 `.zip.sha256`；原 `Win11` 文件名已统一为 `Windows`，仍支持 Windows 11 x64，包内源码保持 `f7adf2e0afe6cd58affc4e0be653712c28fc886c`。ZIP 为 30057649 字节，SHA256 为 `fd265dfc2b2f1223dab3d64ac60f4cc643bd99c7da8baa61c1915dd522dedb0f`；仅改附件名称，不重新压缩或改写包内目录。
+
+两个 Docker `1.0.0` 标签均为原镜像的别名，来源仍是 `80b21133d53c7298fefd2e7a1cce333abab16aa1`，未重新构建。原 `sha-完整提交号` 标签及固定摘要继续保留；向导不改为按可变标签安装。
+
 不得将个人数据库、真实配置、TLS 私钥、备份、浏览器资料、日志或内部维护记录打包。发行程序不附带示例账户或真实账户。
 
 ## Windows 构建入口
@@ -27,7 +31,7 @@ Windows 与 Docker 发行物分别绑定来源；同一版本标签下若尚未�
 以下是构建流程说明，执行前应准备匹配的独立工具链、受审干净提交及未使用的输出目录，不是用户安装命令。
 
 1. 用 `scripts/run_release_checks.py` 运行相关定向检查，报告绑定应用源码指纹。
-2. 用 `scripts/build_windows_source_payload.py --release --output <仓库下的新 build 子目录>` 生成白名单应用载荷与静态资源。
+2. 用 `scripts/build_windows_source_payload.py --release --output build/BBLife-<版本>-Windows-x64` 生成白名单应用载荷与静态资源；目标须是尚不存在的新目录，命令中的版本占位符需替换为实际值。
 3. 用 `scripts/complete_windows_runtime.py --candidate <候选目录>` 添加经 SHA256 验证的 Python 嵌入包和按锁文件校验的离线 wheel。
 4. 用 `scripts/validate_windows_release.py --candidate <候选目录> --test-report <报告> --report <输出报告> --archive` 核对载荷并生成压缩包；具体参数以脚本为准。
 5. 在支持的独立 Windows 环境验证首次启动、建号、五入口、保存刷新、停止重开和备份恢复。

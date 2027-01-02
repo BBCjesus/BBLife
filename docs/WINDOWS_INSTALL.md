@@ -2,7 +2,9 @@
 
 ## 下载与支持范围
 
-面向 Windows 11 x64 的便携版，无需另装 Python 或 Node.js。从 [GitHub Releases](https://github.com/BBCjesus/BBLife/releases/tag/v1.0.0) 下载 **BBLife-1.0.0-Win11-x64.zip** 与对应 `.zip.sha256` 文件，阅读版本说明后使用。不要把 GitHub 的 Source code 源码 ZIP 当作包含运行时的便携版。
+面向 Windows 11 x64 的便携版，无需另装 Python 或 Node.js。从 [GitHub Releases](https://github.com/BBCjesus/BBLife/releases/tag/v1.0.0) 下载 **BBLife-1.0.0-Windows-x64.zip** 与 **BBLife-1.0.0-Windows-x64.zip.sha256**，阅读版本说明后使用。不要把 GitHub 的 Source code 源码 ZIP 当作包含运行时的便携版。
+
+原附件名为 `BBLife-1.0.0-Win11-x64.zip`，此次仅统一文件名，ZIP 内容、SHA256、程序版本与支持范围不变，无需重新安装。只修改 ZIP 文件名不会改变摘要；校验文件的名称与内容中记录的 ZIP 名称需同步更新。
 
 Windows ARM64、macOS 和其他平台不在当前支持范围内。Docker 部署见[独立安装文档](DOCKER_INSTALL.md)。
 

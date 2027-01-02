@@ -4,6 +4,7 @@
 
 ## main 更新（Docker GHCR 镜像已发布）
 
+- 统一发行名称：Windows 下载包为 `BBLife-1.0.0-Windows-x64.zip`，Docker 应用与安装工具增加 `1.0.0` 标签；原 ZIP 内容、镜像摘要与程序功能不变，Windows 仍支持 Windows 11 x64。
 - Docker 应用与一次性安装工具镜像已在 GHCR 公开；向导匿名拉取固定摘要镜像，无需在用户机器构建，不自动升级已有实例。
 - Docker 增加交互安装向导：默认局域网 HTTP，无需证书；可选局域网 HTTPS 或域名反代，自动准备配置、个人账户和管理入口。
 - HTTP 与原 HTTPS 配置显式分开，已有实例不会因新安装默认值切换协议。

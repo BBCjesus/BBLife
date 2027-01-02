@@ -20,6 +20,8 @@ bash install.sh
 
 应用镜像：[bblife](https://github.com/BBCjesus/BBLife/pkgs/container/bblife)；一次性安装工具：[bblife-installer](https://github.com/BBCjesus/BBLife/pkgs/container/bblife-installer)。两个镜像均为 Linux amd64，公开匿名下载，不要求 GitHub 账户、个人令牌或 `docker login`。
 
+当前版本标签分别为 `ghcr.io/bbcjesus/bblife:1.0.0` 与 `ghcr.io/bbcjesus/bblife-installer:1.0.0`，指向已发布的原镜像。版本标签用于识别发行物，不代表 Windows 和 Docker 由同一源码提交构建，也不会自动更新已有实例。
+
 向导读取仓库中的[镜像发行清单](../deploy/images.env)，按固定 SHA256 摘要拉取，并核对架构和来源提交；不跟随 `latest`。镜像源码提交可能早于后续文档提交，以清单与安装生成的 `installation.json` 为准。
 
 若拉取失败，先检查目标设备到 GHCR 的连接及 Docker 容器 DNS，不要关闭 TLS 验证或向他人提供令牌。向导在两个镜像下载并核对成功后才创建安装目录。高级源码构建见下文，需要另外访问基础镜像源和 PyPI。

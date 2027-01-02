@@ -35,7 +35,7 @@ BBLife 把目标、任务、习惯、日历、黑板和日周复盘放在同一�
 
 #### Windows：下载、解压、启动
 
-1. 在 [Releases](https://github.com/BBCjesus/BBLife/releases/tag/v1.0.0) 下载 **BBLife-1.0.0-Win11-x64.zip**。
+1. 在 [Releases](https://github.com/BBCjesus/BBLife/releases/tag/v1.0.0) 下载 **BBLife-1.0.0-Windows-x64.zip**，可同时下载同名 `.zip.sha256` 校验文件。
 2. 完整解压，双击 **启动 BBLife.cmd**。
 3. 浏览器打开后创建个人账户，即可开始使用。
 
@@ -48,6 +48,8 @@ BBLife 把目标、任务、习惯、日历、黑板和日周复盘放在同一�
 #### Docker：三条命令安装
 
 安装向导会从 **GHCR 下载已发布镜像**，无需自己构建，也无需 GitHub 账户或执行 `docker login`。
+
+当前版本标签：应用 `ghcr.io/bbcjesus/bblife:1.0.0`，一次性安装工具 `ghcr.io/bbcjesus/bblife-installer:1.0.0`。向导仍按固定 SHA256 摘要拉取，版本标签不改变已有安装。
 
 先按使用场景选择访问方式：
 

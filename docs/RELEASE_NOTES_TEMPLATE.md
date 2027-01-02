@@ -31,6 +31,7 @@ BBLife v[版本号]
 ## 填写规则
 
 - 版本标签、源码提交、Windows 包和 Docker 镜像分别核对；说明每种发行物实际包含的改动。
+- 命名统一为 `BBLife-<版本>-Windows-x64.zip` 及同名 `.zip.sha256`，Docker 为 `ghcr.io/bbcjesus/bblife:<版本>` 与 `ghcr.io/bbcjesus/bblife-installer:<版本>`；安装清单继续固定摘要。仅改文件名时保留 ZIP 内容并同步校验文件中的名称。
 - 测试说明绑定最终受审源码或发行物。源码检查不代表已有安装包通过，Linux 容器不代表所有 NAS、Windows 或浏览器通过。
 - CI 只有实际运行成功才写，未覆盖项如实列出；不复制其他项目的测试数量、平台或验收结论。
 - 内部实例地址、机器路径、账户、私人正文、配置与操作授权过程不写进公开 Release。
